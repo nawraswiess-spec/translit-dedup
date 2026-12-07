@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.py[cod]
 .venv/
 venv/
@@ -6,3 +6,10 @@ venv/
 .env
 *.key
 data/*.csv
+# build and test output
+*.egg-info/
+build/
+.coverage
+htmlcov/
+.ruff_cache/
+out/

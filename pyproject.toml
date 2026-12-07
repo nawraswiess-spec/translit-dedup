@@ -21,6 +21,9 @@ dev = [
     "ruff>=0.6",
 ]
 
+[project.scripts]
+translit-dedup = "translit_dedup.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

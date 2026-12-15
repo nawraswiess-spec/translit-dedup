@@ -83,11 +83,12 @@ def compare(a: dict, b: dict, soft: SoftTfIdf | None = None,
             prune_below: float | None = None) -> ScoredPair:
     """Score one pair of normalized records.
 
-    The full-name component starts as Levenshtein similarity and is raised to the
-    SoftTFIDF score when soft is given and that score is higher. If prune_below is
-    set, SoftTFIDF is skipped for pairs that would stay below that score even with
-    a perfect full-name match: they are non-matches either way, so the routing is
-    unchanged and the slowest step runs on far fewer pairs.
+    The cheap components (name fields, date of birth, sex, locality) are scored
+    first. If prune_below is set and the pair would stay below it even with a
+    perfect full-name score, the two slow full-name measures are skipped: the
+    pair is a non-match either way, so routing is unchanged, and its score is a
+    lower bound. Otherwise the full name gets the Levenshtein similarity, raised
+    to the SoftTFIDF score when soft is given and that score is higher.
     """
     same_sex = a["n_sex"] == b["n_sex"]
     penalty = 1.0 if same_sex else 0.8  # a sex mismatch is strong evidence of two people
@@ -95,20 +96,19 @@ def compare(a: dict, b: dict, soft: SoftTfIdf | None = None,
         "given_name": jaro_winkler(a["n_given_name"], b["n_given_name"]),
         "father_name": jaro_winkler(a["n_father_name"], b["n_father_name"]),
         "family_name": jaro_winkler(a["n_family_name"], b["n_family_name"]),
-        "full_name": levenshtein_similarity(a["n_full_name"], b["n_full_name"]),
+        "full_name": 0.0,
         "dob": dob_similarity(a["n_dob"], b["n_dob"]),
         "sex": 1.0 if same_sex else 0.0,
         "locality": 1.0 if a["n_locality"] and a["n_locality"] == b["n_locality"] else 0.0,
     }
     score = sum(weight * components[name] for name, weight in WEIGHTS.items())
-    if soft is not None:
-        lev = components["full_name"]
-        best_possible = (score + WEIGHTS["full_name"] * (1.0 - lev)) * penalty
-        if prune_below is None or best_possible >= prune_below:
-            sim = soft.similarity(a["n_full_name"], b["n_full_name"])
-            if sim > lev:
-                score += WEIGHTS["full_name"] * (sim - lev)
-                components["full_name"] = sim
+    best_possible = (score + WEIGHTS["full_name"]) * penalty
+    if prune_below is None or best_possible >= prune_below:
+        full = levenshtein_similarity(a["n_full_name"], b["n_full_name"])
+        if soft is not None:
+            full = max(full, soft.similarity(a["n_full_name"], b["n_full_name"]))
+        components["full_name"] = full
+        score += WEIGHTS["full_name"] * full
     return ScoredPair(a["record_id"], b["record_id"], round(score * penalty, 4), components)
 
 

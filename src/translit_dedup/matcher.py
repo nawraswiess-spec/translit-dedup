@@ -5,21 +5,28 @@ field comparisons:
 
   * Jaro-Winkler similarity on each canonical name field (good for short names
     and spelling differences near the end of a name),
-  * normalized Levenshtein similarity on the full canonical name,
+  * on the full canonical name, the higher of normalized Levenshtein similarity
+    (partial credit for typos anywhere in the string) and SoftTFIDF (token-level,
+    see softtfidf.py: tolerates reordered or missing name parts and gives common
+    names less weight). Testing showed that SoftTFIDF on its own lowered recall,
+    because a token with a typo below its similarity threshold earns no credit,
+    so it is used to add evidence, never to remove it. Without a SoftTFIDF model,
+    Levenshtein is used alone (the Unit 4 matcher),
   * agreement on date of birth, sex and locality.
-
-SoftTFIDF (token-level similarity for long, reordered patronymic chains) is
-planned for Unit 5 and will be added as one more weighted component.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from rapidfuzz.distance import JaroWinkler, Levenshtein
 
 from .normalizer import BirthDate
+
+if TYPE_CHECKING:
+    from .softtfidf import SoftTfIdf
 
 # Weights add up to 1.0. They are starting values, to be tuned on synthetic data.
 WEIGHTS: dict[str, float] = {
@@ -72,9 +79,18 @@ def dob_similarity(a: BirthDate, b: BirthDate) -> float:
     return 0.0
 
 
-def compare(a: dict, b: dict) -> ScoredPair:
-    """Score one pair of normalized records."""
+def compare(a: dict, b: dict, soft: SoftTfIdf | None = None,
+            prune_below: float | None = None) -> ScoredPair:
+    """Score one pair of normalized records.
+
+    The full-name component starts as Levenshtein similarity and is raised to the
+    SoftTFIDF score when soft is given and that score is higher. If prune_below is
+    set, SoftTFIDF is skipped for pairs that would stay below that score even with
+    a perfect full-name match: they are non-matches either way, so the routing is
+    unchanged and the slowest step runs on far fewer pairs.
+    """
     same_sex = a["n_sex"] == b["n_sex"]
+    penalty = 1.0 if same_sex else 0.8  # a sex mismatch is strong evidence of two people
     components = {
         "given_name": jaro_winkler(a["n_given_name"], b["n_given_name"]),
         "father_name": jaro_winkler(a["n_father_name"], b["n_father_name"]),
@@ -84,16 +100,21 @@ def compare(a: dict, b: dict) -> ScoredPair:
         "sex": 1.0 if same_sex else 0.0,
         "locality": 1.0 if a["n_locality"] and a["n_locality"] == b["n_locality"] else 0.0,
     }
-    score = 0.0
-    for name, weight in WEIGHTS.items():
-        score += weight * components[name]
-    if not same_sex:
-        score *= 0.8  # a sex mismatch is strong evidence of two different people
-    return ScoredPair(a["record_id"], b["record_id"], round(score, 4), components)
+    score = sum(weight * components[name] for name, weight in WEIGHTS.items())
+    if soft is not None:
+        lev = components["full_name"]
+        best_possible = (score + WEIGHTS["full_name"] * (1.0 - lev)) * penalty
+        if prune_below is None or best_possible >= prune_below:
+            sim = soft.similarity(a["n_full_name"], b["n_full_name"])
+            if sim > lev:
+                score += WEIGHTS["full_name"] * (sim - lev)
+                components["full_name"] = sim
+    return ScoredPair(a["record_id"], b["record_id"], round(score * penalty, 4), components)
 
 
 def score_pairs(pairs: set[tuple[str, str]], by_id_a: dict[str, dict],
-                by_id_b: dict[str, dict]) -> list[ScoredPair]:
+                by_id_b: dict[str, dict], soft: SoftTfIdf | None = None,
+                prune_below: float | None = None) -> list[ScoredPair]:
     """Score every candidate pair; highest scores first."""
-    scored = [compare(by_id_a[ia], by_id_b[ib]) for ia, ib in pairs]
+    scored = [compare(by_id_a[ia], by_id_b[ib], soft, prune_below) for ia, ib in pairs]
     return sorted(scored, key=lambda p: (-p.score, p.id_a, p.id_b))

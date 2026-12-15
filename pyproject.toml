@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "translit-dedup"
-version = "0.1.0"
+version = "0.2.0"
 description = "Offline, transliteration-aware beneficiary deduplication for humanitarian registration (MSIT 5910 Capstone)"
 readme = "README.md"
 license = "MIT"
@@ -29,7 +29,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not slow'"
+markers = ["slow: long-running performance tests; run them with: pytest -m slow"]
 
 [tool.ruff]
 line-length = 100

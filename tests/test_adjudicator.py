@@ -36,3 +36,12 @@ def test_audit_log_is_append_only_and_has_no_names(tmp_path):
     entries = [json.loads(line) for line in log.read_text().splitlines()]
     assert len(entries) == 4
     assert set(entries[0]) == {"run", "time", "decision", "id_a", "id_b", "score"}
+
+
+@pytest.mark.parametrize("score, zone", [
+    (0.92, "matches"), (0.9199, "review"),          # upper threshold is inclusive
+    (0.75, "review"), (0.7499, "non_matches"),      # lower threshold is inclusive
+])
+def test_threshold_boundaries(score, zone):
+    routing = route([pair("A1", "B1", score)])
+    assert [p.score for p in getattr(routing, zone)] == [score]

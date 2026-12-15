@@ -1,8 +1,9 @@
 """Command-line interface.
 
-  translit-dedup demo [--n 1000] [--seed 42] [--out out] [--compare]
+  translit-dedup demo [--n 1000] [--seed 42] [--out out] [--compare] [--no-softtfidf]
       Generate synthetic registries, run the pipeline and print the evaluation.
       --compare also runs the baseline without the normalizer's rules.
+      --no-softtfidf scores the full name with Levenshtein only (the Unit 4 matcher).
 
   translit-dedup run REGISTRY_A.csv REGISTRY_B.csv [--out out] [--truth truth.csv]
       Run the pipeline on two partner files (and evaluate if a truth file is given).
@@ -34,6 +35,7 @@ def _print_run(result: pipeline.PipelineResult, title: str) -> None:
     print(f"Routing     {len(r.matches)} auto-matches | {len(r.review)} for human review | "
           f"{len(r.non_matches)} non-matches")
     print(f"Runtime     {result.seconds:.2f} s   Outputs in: {result.out_dir}")
+    print(f"Matcher     full name scored with {result.full_name_method}")
 
 
 def _print_metrics(m: Metrics) -> None:
@@ -57,7 +59,8 @@ def _demo(args: argparse.Namespace) -> int:
     if args.compare:
         modes.insert(0, ("Baseline: no normalization rules", False, "baseline"))
     for title, apply_rules, sub in modes:
-        result = pipeline.run(path_a, path_b, Path(args.out) / sub, apply_rules=apply_rules)
+        result = pipeline.run(path_a, path_b, Path(args.out) / sub, apply_rules=apply_rules,
+                              use_softtfidf=not args.no_softtfidf)
         _print_run(result, title)
         _print_metrics(evaluate(truth, result.blocking.pairs, result.routing,
                                 *_accepted_ids(result)))
@@ -85,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--out", default="out", help="output folder (default out)")
     demo.add_argument("--compare", action="store_true",
                       help="also run the baseline without normalization rules")
+    demo.add_argument("--no-softtfidf", action="store_true",
+                      help="score the full name with Levenshtein only (Unit 4 matcher)")
     demo.set_defaults(func=_demo)
 
     run = sub.add_parser("run", help="link two partner registries")

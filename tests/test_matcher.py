@@ -42,3 +42,32 @@ def test_score_pairs_sorted_high_to_low(make_record):
          "B-2": make_record("B-2", "Omar", "Ali", "Mansour", dob="1999")}
     scored = score_pairs({("A-1", "B-1"), ("A-1", "B-2")}, a, b)
     assert [p.id_b for p in scored] == ["B-1", "B-2"]
+
+
+# --- Unit 5: SoftTFIDF in the matcher ----------------------------------------
+
+def test_softtfidf_never_lowers_the_full_name_score(make_record):
+    """Regression test: SoftTFIDF on its own lowered recall, so it may only add evidence."""
+    from translit_dedup.softtfidf import SoftTfIdf
+
+    a = make_record("A-1", "Youssef", "Khaled", "Al-Najjar")
+    b = make_record("B-1", "Yuuf", "Khalid", "Najjar")          # typo below the threshold
+    soft = SoftTfIdf([a["n_full_name"], b["n_full_name"]])
+    with_soft = compare(a, b, soft)
+    without = compare(a, b)
+    assert with_soft.components["full_name"] >= without.components["full_name"]
+    assert with_soft.score >= without.score
+
+
+def test_pruning_skips_only_pairs_that_cannot_reach_review(make_record):
+    from translit_dedup.softtfidf import SoftTfIdf
+
+    near = (make_record("A-1", "Mohammed", "Ahmed", "Haddad"),
+            make_record("B-1", "Haddad", "Mohammed", "Ahmed"))   # same person, reordered
+    far = (make_record("A-2", "Mohammed", "Ahmed", "Haddad"),
+           make_record("B-2", "Fatima", "Omar", "Darwish", sex="F", dob="2001-06-30"))
+    soft = SoftTfIdf(r["n_full_name"] for pair in (near, far) for r in pair)
+    assert compare(*near, soft, prune_below=0.75) == compare(*near, soft)
+    pruned = compare(*far, soft, prune_below=0.75)
+    assert pruned.score < 0.75
+    assert pruned.score <= compare(*far, soft).score

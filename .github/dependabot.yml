@@ -1,0 +1,14 @@
+# Weekly dependency update checks. Pull requests go to development, not main,
+# so they follow the same feature -> development -> main flow as all other changes.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "development"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "development"

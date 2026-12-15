@@ -1,5 +1,6 @@
 # Continuous integration for translit-dedup.
-# Runs on every pull request into development or main, and on every push to them:
+# Runs on every pull request into development or main, on every push to them, and on
+# request from the Actions tab (workflow_dispatch):
 # installs the package, checks code style with ruff, and runs the pytest suite with coverage.
 name: CI
 
@@ -8,6 +9,7 @@ on:
     branches: [development, main]
   push:
     branches: [development, main]
+  workflow_dispatch:
 
 permissions:
   contents: read

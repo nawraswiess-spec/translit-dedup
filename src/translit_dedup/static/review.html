@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gray-zone review · translit-dedup</title>
+<style>
+  :root {
+    --ink: #1d2433; --muted: #5b6475; --line: #d9dee7; --bg: #f4f6f9; --card: #ffffff;
+    --same: #1f7a4d; --same-bg: #e7f5ee; --diff: #8a5a00; --diff-bg: #fff4dc;
+    --accent: #1f5fbf; --danger: #a12b2b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink);
+         background: var(--bg); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 28px;
+           display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .progress { flex: 1; min-width: 220px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); width: 0; }
+  .progress small { color: var(--muted); }
+  main { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 20px 24px; }
+  .pairhead { display: flex; justify-content: space-between; align-items: baseline;
+              gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .pairhead h2 { margin: 0; font-size: 17px; }
+  .score { font-size: 15px; color: var(--muted); }
+  .score b { color: var(--ink); font-size: 20px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line);
+           vertical-align: middle; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  td.raw { font-size: 16px; font-weight: 600; }
+  td.canon { font-family: Consolas, monospace; color: var(--muted); }
+  tr.same td.flag { color: var(--same); }
+  tr.diff { background: var(--diff-bg); }
+  tr.diff td.flag { color: var(--diff); font-weight: 600; }
+  .sim { display: flex; align-items: center; gap: 8px; }
+  .sim .bar { width: 70px; }
+  .sim .bar span { background: var(--muted); }
+  .actions { display: flex; gap: 14px; margin-top: 20px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; padding: 12px 22px; border-radius: 8px;
+           border: 1px solid transparent; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #9cc0f5; outline-offset: 2px; }
+  #btn-match { background: var(--same); color: #fff; }
+  #btn-nomatch { background: #fff; color: var(--danger); border-color: var(--danger); }
+  button:disabled { opacity: .5; cursor: wait; }
+  kbd { font: 12px Consolas, monospace; border: 1px solid currentColor; border-radius: 4px;
+        padding: 1px 5px; margin-left: 6px; opacity: .8; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+           gap: 12px; margin-top: 18px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 12px 16px; }
+  .stat small { color: var(--muted); display: block; }
+  .stat b { font-size: 20px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+           background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 6px;
+           opacity: 0; transition: opacity .2s; }
+  #toast.show { opacity: .92; }
+  .message { text-align: center; padding: 40px 20px; }
+  .error { color: var(--danger); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Gray-zone review</h1>
+    <div class="sub">translit-dedup · local session on this laptop only</div>
+  </div>
+  <div class="progress" aria-label="Review progress">
+    <div class="bar"><span id="progress-bar"></span></div>
+    <small id="progress-text">Loading…</small>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="pair-card" hidden>
+    <div class="pairhead">
+      <h2>Are these two records the same person?</h2>
+      <div class="score">Match score <b id="score"></b> · <span id="ids"></span></div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Registry A</th><th>Registry B</th>
+            <th>Canonical A</th><th>Canonical B</th><th>Similarity</th><th></th></tr>
+      </thead>
+      <tbody id="fields"></tbody>
+    </table>
+    <div class="actions">
+      <button id="btn-match" type="button">Same person<kbd>M</kbd></button>
+      <button id="btn-nomatch" type="button">Different people<kbd>N</kbd></button>
+    </div>
+    <p class="hint">Canonical values are the names after transliteration rules. Rows marked
+      “differs” need a closer look. Decisions are final and are written to the audit log.</p>
+  </section>
+
+  <section class="card message" id="done" hidden>
+    <h2>Queue complete</h2>
+    <p>Every gray-zone pair in this run has a decision. You can close this tab.</p>
+  </section>
+
+  <section class="card message error" id="error" hidden></section>
+
+  <div class="stats" aria-live="polite">
+    <div class="stat"><small>Decided</small><b id="s-decided">–</b></div>
+    <div class="stat"><small>Confirmed matches</small><b id="s-matches">–</b></div>
+    <div class="stat"><small>Average time per pair</small><b id="s-mean">–</b></div>
+    <div class="stat"><small>Median time per pair</small><b id="s-median">–</b></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+let token = null, pair = null, shownAt = 0, busy = false;
+const $ = (id) => document.getElementById(id);
+
+function readToken() {
+  const m = location.hash.match(/token=([^&]+)/);
+  if (m) {
+    token = decodeURIComponent(m[1]);
+    try { sessionStorage.setItem("td-token", token); } catch (e) { /* storage blocked */ }
+    history.replaceState(null, "", location.pathname);   // hide the token from the address bar
+  } else {
+    try { token = sessionStorage.getItem("td-token"); } catch (e) { token = null; }
+  }
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "X-Session-Token": token || "", "Content-Type": "application/json" },
+  });
+  if (response.status === 401) throw new Error("auth");
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.detail || response.statusText);
+  return body;
+}
+
+function showError(err) {
+  $("pair-card").hidden = true;
+  $("error").hidden = false;
+  $("error").textContent = err.message === "auth"
+    ? "This page has no valid session token. Open the link printed in the terminal when the review service started."
+    : "Something went wrong: " + err.message + ". Your earlier decisions are saved.";
+}
+
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.add("show");
+  setTimeout(() => $("toast").classList.remove("show"), 900);
+}
+
+function showStats(s) {
+  const pct = s.total ? Math.round(100 * s.decided / s.total) : 0;
+  $("progress-bar").style.width = pct + "%";
+  $("progress-text").textContent = `${s.decided} of ${s.total} pairs decided (${pct}%)`;
+  $("s-decided").textContent = s.decided;
+  $("s-matches").textContent = s.confirmed_matches;
+  $("s-mean").textContent = s.mean_seconds === null ? "–" : s.mean_seconds + " s";
+  $("s-median").textContent = s.median_seconds === null ? "–" : s.median_seconds + " s";
+}
+
+function cell(row, text, cls) {
+  const td = document.createElement("td");
+  if (cls) td.className = cls;
+  td.textContent = text;          // textContent: names are shown as text, never as HTML
+  row.appendChild(td);
+  return td;
+}
+
+function showPair(p) {
+  pair = p;
+  $("score").textContent = p.score.toFixed(3);
+  $("ids").textContent = `${p.id_a} ↔ ${p.id_b}`;
+  const body = $("fields");
+  body.replaceChildren();
+  for (const f of p.fields) {
+    const same = f.canonical_a === f.canonical_b;
+    const row = document.createElement("tr");
+    row.className = same ? "same" : "diff";
+    cell(row, f.label);
+    cell(row, f.a || "—", "raw");
+    cell(row, f.b || "—", "raw");
+    cell(row, f.canonical_a || "—", "canon");
+    cell(row, f.canonical_b || "—", "canon");
+    const sim = cell(row, "");
+    sim.innerHTML = '<div class="sim"><div class="bar"><span></span></div><span></span></div>';
+    sim.querySelector(".bar span").style.width = Math.round(100 * f.similarity) + "%";
+    sim.querySelector(".sim > span").textContent = Math.round(100 * f.similarity) + "%";
+    cell(row, same ? "✓ same" : "≠ differs", "flag");
+    body.appendChild(row);
+  }
+  $("pair-card").hidden = false;
+  $("btn-match").focus();
+  shownAt = performance.now();
+}
+
+async function loadNext() {
+  const data = await api("/api/pairs/next");
+  showStats(data.stats);
+  if (data.pair) {
+    showPair(data.pair);
+  } else {
+    pair = null;
+    $("pair-card").hidden = true;
+    $("done").hidden = false;
+  }
+}
+
+async function decide(decision) {
+  if (busy || !pair) return;
+  busy = true;
+  $("btn-match").disabled = $("btn-nomatch").disabled = true;
+  const seconds = Math.min((performance.now() - shownAt) / 1000, 3600);
+  try {
+    await api(`/api/pairs/${pair.pair_id}/decision`, {
+      method: "POST", body: JSON.stringify({ decision, seconds }),
+    });
+    toast(decision === "match" ? "Saved: same person" : "Saved: different people");
+    await loadNext();
+  } catch (err) {
+    showError(err);
+  } finally {
+    busy = false;
+    $("btn-match").disabled = $("btn-nomatch").disabled = false;
+  }
+}
+
+$("btn-match").addEventListener("click", () => decide("match"));
+$("btn-nomatch").addEventListener("click", () => decide("not_match"));
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === "m" || e.key === "M") decide("match");
+  if (e.key === "n" || e.key === "N") decide("not_match");
+});
+
+readToken();
+loadNext().catch(showError);
+</script>
+</body>
+</html>

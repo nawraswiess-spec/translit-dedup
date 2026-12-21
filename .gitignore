@@ -13,3 +13,9 @@ build/
 htmlcov/
 .ruff_cache/
 out/
+out*/
+*.db
+wheelhouse/
+dist/
+# local settings may hold a token; the example file is committed instead
+translit-dedup.toml

@@ -4,15 +4,24 @@ Outputs (all written to one folder):
   quarantine.csv     rows rejected at the gate, with the reason
   matches.csv        auto-matched pairs, record IDs and scores only (no names)
   review_queue.csv   gray-zone pairs with both records side by side, for a caseworker
-  audit_log.jsonl    append-only log of every match and review decision
+  audit_log.jsonl    hash-chained, append-only log of every match and review decision
+  matches_pseudonymized.csv
+                     only when a pseudonym key is configured (NFR-05): the same pairs
+                     with keyed pseudonyms instead of record IDs, safe to share
+
+The review service (api.py) later reads review_queue.csv from the same folder, adds
+the caseworker's decisions to the same audit log, and writes final_matches.csv
+(auto-matches plus the pairs the caseworker confirmed).
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
+import hmac
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import adjudicator, blocker, ingestion, matcher
@@ -32,15 +41,18 @@ class PipelineResult:
     seconds: float
     out_dir: Path
     full_name_method: str = "Levenshtein + SoftTFIDF"
+    scored: list[matcher.ScoredPair] = field(default_factory=list, repr=False)
 
 
 def run(path_a: str | Path, path_b: str | Path, out_dir: str | Path,
         apply_rules: bool = True, upper: float = adjudicator.UPPER,
-        lower: float = adjudicator.LOWER, use_softtfidf: bool = True) -> PipelineResult:
+        lower: float = adjudicator.LOWER, use_softtfidf: bool = True,
+        pseudonym_key: str | None = None) -> PipelineResult:
     """Link two registries and write the outputs.
 
     apply_rules=False is the baseline without transliteration rules.
     use_softtfidf=False scores the full name with Levenshtein instead (the Unit 4 matcher).
+    pseudonym_key, if given, also writes matches_pseudonymized.csv.
     """
     started = time.perf_counter()
     out = Path(out_dir)
@@ -64,20 +76,50 @@ def run(path_a: str | Path, path_b: str | Path, out_dir: str | Path,
     scored = matcher.score_pairs(blocking.pairs, by_id_a, by_id_b, soft, prune_below=lower)
     routing = adjudicator.route(scored, upper, lower)
 
-    _write_matches(routing.matches, out / "matches.csv")
+    matched = [(p.id_a, p.id_b, f"{p.score:.4f}") for p in routing.matches]
+    export_matches(["id_a", "id_b", "score"], matched, out / "matches.csv", pseudonym_key)
     _write_review_queue(routing.review, by_id_a, by_id_b, out / "review_queue.csv")
     adjudicator.write_audit_log(routing, out / "audit_log.jsonl", run_id)
 
     return PipelineResult(run_id, ingest_a, ingest_b, blocking, routing,
                           time.perf_counter() - started, out,
-                          "Levenshtein + SoftTFIDF" if use_softtfidf else "Levenshtein only")
+                          "Levenshtein + SoftTFIDF" if use_softtfidf else "Levenshtein only",
+                          scored)
 
 
-def _write_matches(pairs: list[matcher.ScoredPair], path: Path) -> None:
+def pseudonym(record_id: str, key: str) -> str:
+    """Keyed pseudonym (HMAC-SHA256): the same ID and key always give the same value,
+    but without the key the record ID cannot be recovered or guessed from it."""
+    digest = hmac.new(key.encode("utf-8"), record_id.encode("utf-8"), hashlib.sha256)
+    return "P-" + digest.hexdigest()[:16]
+
+
+def export_matches(header: list[str], rows: list[tuple], path: Path,
+                   pseudonym_key: str | None = None) -> None:
+    """Write match rows (record IDs first); with a key, also a pseudonymized copy."""
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["id_a", "id_b", "score"])
-        writer.writerows((p.id_a, p.id_b, f"{p.score:.4f}") for p in pairs)
+        writer.writerow(header)
+        writer.writerows(rows)
+    if pseudonym_key:
+        shared = path.with_name(path.stem + "_pseudonymized.csv")
+        with shared.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(header)
+            writer.writerows((pseudonym(r[0], pseudonym_key), pseudonym(r[1], pseudonym_key),
+                              *r[2:]) for r in rows)
+
+
+def write_final_matches(run_dir: str | Path, confirmed: list[tuple[str, str, float]],
+                        pseudonym_key: str | None = None) -> int:
+    """Auto-matches plus caseworker-confirmed pairs -> final_matches.csv. Returns the count."""
+    run_dir = Path(run_dir)
+    with (run_dir / "matches.csv").open(newline="", encoding="utf-8") as handle:
+        rows = [(r["id_a"], r["id_b"], r["score"], "auto") for r in csv.DictReader(handle)]
+    rows += [(a, b, f"{score:.4f}", "review") for a, b, score in confirmed]
+    export_matches(["id_a", "id_b", "score", "source"], rows, run_dir / "final_matches.csv",
+                   pseudonym_key)
+    return len(rows)
 
 
 def _write_review_queue(pairs: list[matcher.ScoredPair], by_id_a: dict, by_id_b: dict,

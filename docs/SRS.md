@@ -1,4 +1,4 @@
-# Software Requirements Specification (SRS) - v0.1 (Unit 3)
+# Software Requirements Specification (SRS) - v0.2 (Unit 6)
 
 **Project:** Transliteration-Aware Beneficiary Deduplication for Humanitarian Registration  
 **Course:** MSIT 5910 Capstone Project, University of the People (AY2027-T2)
@@ -24,7 +24,7 @@ Numeric targets are provisional until the Unit 6 evaluation; NFR-03 is verified 
 - **NFR-02 (Usability):** Enable a caseworker to adjudicate a gray-zone pair in under 15 seconds on average, measured by timing review across 50 gray-zone pairs in Unit 6 (target pending Unit 6 evaluation), driving a single-queue FastAPI review view in api.py displaying side-by-side raw and canonical fields.
 - **NFR-03 (Reliability):** Quarantine all malformed or unconsented input rows without unhandled pipeline exceptions (verified via Unit 5 unit tests), driving the upfront schema/consent gate and isolated Quarantine store in ingestion.py.
 - **NFR-04 (Scalability):** Maintain blocking recall above 98% as combined registry size scales from 5,000 to 50,000 records (target pending Unit 6 scaling tests), driving multi-pass blocking with canonical phonetic codes, name prefixes, and birth-year windows in blocker.py.
-- **NFR-05 (Security):** Reject all unauthenticated API requests and omit raw beneficiary names from final output files (planned for Unit 6), driving 127.0.0.1 loopback binding, per-session API tokens, Fernet encryption at rest, and pseudonymized output identifiers.
+- **NFR-05 (Security):** Reject all unauthenticated API requests and omit raw beneficiary names from final output files, driving 127.0.0.1 loopback binding, per-session API tokens, full-disk encryption at rest (BitLocker; see change log), and keyed pseudonymized output identifiers.
 
 ## 3. Traceability: Modules to Requirements
 
@@ -38,3 +38,11 @@ Numeric targets are provisional until the Unit 6 evaluation; NFR-03 is verified 
 | `api.py` | FR-06, NFR-02, NFR-05 |
 | `generator.py` | FR-07 |
 | `evaluator.py` | FR-08 |
+| `audit.py` (Unit 6) | FR-05, NFR-05 |
+| `store.py` (Unit 6) | FR-06, NFR-02 |
+| `config.py` (Unit 6) | NFR-05 |
+| `bench.py` (Unit 6) | FR-08, NFR-01, NFR-04 |
+
+## 4. Change Log
+
+- **v0.2 (Unit 6):** NFR-05 originally named Fernet application-level encryption at rest. On the target Windows laptop, Smart App Control (an application control policy) blocks the compiled module of the `cryptography` library, so Fernet cannot run there. Encryption at rest is therefore provided by full-disk encryption (BitLocker), which also covers the input CSV files that Fernet would not have protected. The thresholds in FR-05 were checked with `translit-dedup calibrate` on a separate synthetic dataset (seed 7).

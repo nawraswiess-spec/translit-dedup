@@ -52,7 +52,7 @@ The review screen runs on `127.0.0.1` only and needs the session token printed w
 | `ingestion.py` | FR-01 | Schema checks, consent gate, quarantine, formula-injection sanitizing |
 | `normalizer.py` | FR-02 | Arabic-to-Latin spelling rules, date parsing |
 | `blocker.py` | FR-03 | Three-pass blocking with a birth-year window |
-| `matcher.py` | FR-04 | Jaro-Winkler per name field; full name scored with Levenshtein raised by SoftTFIDF; date/sex/locality agreement; bound-based pruning |
+| `matcher.py` | FR-04 | Jaro-Winkler per name field; full name scored with Levenshtein raised by SoftTFIDF; date/sex/locality agreement; bound-based pruning; pairs below the review threshold are not kept in memory (Unit 6) |
 | `softtfidf.py` | FR-04 | SoftTFIDF token similarity with IDF weights learned from both registries (Unit 5) |
 | `adjudicator.py` | FR-05 | Three-zone routing, one-to-one matching, audit entries |
 | `audit.py` | FR-05, NFR-05 | SHA-256 hash-chained audit log and its verification (Unit 6) |
@@ -90,7 +90,7 @@ The suite mixes white-box unit tests (internal steps such as tokenizing, IDF wei
 
 ## Status
 
-Unit 6 (v0.3.0): the modules are integrated into one system. The pipeline hands its gray-zone pairs to a local review service (FastAPI, SQLite) that records each caseworker decision and its timing, writes it to a SHA-256 hash-chained audit log, and produces `final_matches.csv`. Settings are managed through a validated settings file and environment variables, outputs can be pseudonymized with a keyed hash, and `bench` and `calibrate` measure accuracy, runtime, throughput and memory. Encryption at rest uses full-disk encryption (BitLocker) because the target laptop's application control policy blocks the `cryptography` library (see the SRS change log).
+Unit 6 (v0.3.0): the modules are integrated into one system. The pipeline hands its gray-zone pairs to a local review service (FastAPI, SQLite) that records each caseworker decision and its timing, writes it to a SHA-256 hash-chained audit log, and produces `final_matches.csv`. Settings are managed through a validated settings file and environment variables, outputs can be pseudonymized with a keyed hash, and `bench` and `calibrate` measure accuracy, runtime, throughput and memory. The first benchmark showed peak memory growing with the number of candidate pairs, so the matcher now keeps only pairs that can still reach the review band; the matches and the review queue are unchanged (regression test in `test_matcher.py`). Encryption at rest uses full-disk encryption (BitLocker) because the target laptop's application control policy blocks the `cryptography` library (see the SRS change log).
 
 ## Data
 

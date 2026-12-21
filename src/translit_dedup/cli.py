@@ -53,8 +53,9 @@ def _print_run(result: pipeline.PipelineResult, title: str) -> None:
           f"{ia.sanitized_cells + ib.sanitized_cells} formula cells sanitized")
     print(f"Blocking    {len(b.pairs):,} candidate pairs instead of {b.possible_pairs:,} "
           f"({b.reduction_ratio:.2%} of comparisons avoided)")
+    non_matches = len(b.pairs) - len(r.matches) - len(r.review)
     print(f"Routing     {len(r.matches)} auto-matches | {len(r.review)} for human review | "
-          f"{len(r.non_matches)} non-matches")
+          f"{non_matches} non-matches")
     print(f"Runtime     {result.seconds:.2f} s   Outputs in: {result.out_dir}")
     if (result.out_dir / "matches_pseudonymized.csv").exists():
         print("Privacy     matches_pseudonymized.csv written with keyed pseudonyms (NFR-05)")

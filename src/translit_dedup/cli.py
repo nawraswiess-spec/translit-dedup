@@ -198,7 +198,9 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Transliteration-aware beneficiary deduplication")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--config", help="settings file (default: translit-dedup.toml, if present)")
-    sub = parser.add_subparsers(dest="command", required=True)
+    # bench-one is an internal helper of bench --isolate, so it is left out of the help.
+    public = "demo,run,review,review-stats,bench,calibrate,verify-log"
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{" + public + "}")
 
     def thresholds(p: argparse.ArgumentParser) -> None:
         p.add_argument("--upper", type=float, help="auto-match threshold (default 0.92)")
@@ -244,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
                               "run these background processes more slowly")
     bench_p.set_defaults(func=_bench)
 
-    one = sub.add_parser("bench-one", help=argparse.SUPPRESS)
+    one = sub.add_parser("bench-one")
     one.add_argument("--n", type=int, required=True)
     one.add_argument("--seed", type=int, default=42)
     one.add_argument("--out", required=True)

@@ -25,6 +25,11 @@ server or a cloud service, and the review screen is reachable only from the same
 | Runtime packages | `rapidfuzz`, `fastapi`, `uvicorn` and their dependencies (installed from the wheelhouse) |
 | Development only | `pytest`, `pytest-cov`, `ruff`, `httpx` (`pip install -e ".[dev]"`) |
 
+**Power saving.** Windows slows down background processes to save power. On the test laptop
+(Intel Core i7-1165G7) the same 20,000-record run took 28.6 s as a background process and
+9.8 s in the foreground, so start batch runs and benchmarks in a visible terminal window, on
+mains power.
+
 **Application control (Smart App Control).** On the development laptop, Windows Smart App
 Control blocks some compiled Python modules. `rapidfuzz` then falls back to its pure-Python
 code automatically (slower, still inside the NFR-01 time limit). The `cryptography` library
@@ -54,7 +59,10 @@ a wrong value stops the program with a message.
 ## 4. Build the wheelhouse (on a connected machine)
 
 Build on the same operating system and Python version as the field laptops, because some
-dependencies ship compiled wheels.
+dependencies ship compiled wheels. Build against `constraints.txt`, which freezes the exact
+package versions the test suite passed with. Without it, `pip` takes the newest version that
+`pyproject.toml` allows: in Unit 6 an unpinned build picked `rapidfuzz` 4.0.1 although the
+tests had run with 3.14.7, so a field laptop would have run a version nobody had tested.
 
 ```
 git clone https://github.com/nawraswiess-spec/translit-dedup.git
@@ -64,10 +72,12 @@ py -3.14 -m venv .venv
 .venv\Scripts\python -m pip install --upgrade pip
 .venv\Scripts\python -m pip install -e ".[dev]"
 .venv\Scripts\python -m pytest                       # all tests must pass first
-.venv\Scripts\python -m pip wheel . --wheel-dir wheelhouse
+.venv\Scripts\python -m pip freeze --exclude-editable > constraints.txt   # only when versions change
+.venv\Scripts\python -m pip wheel . --wheel-dir wheelhouse -c constraints.txt
 Get-FileHash wheelhouse\*.whl -Algorithm SHA256 | Format-Table Hash, Path -AutoSize | Out-File SHA256SUMS.txt
 ```
 
+`constraints.txt` is committed with the release, so the same tag always gives the same bundle.
 `pip wheel` builds the translit-dedup wheel and downloads a wheel for every runtime
 dependency into `wheelhouse\`. Copy that folder and `SHA256SUMS.txt` to the field laptop on an
 encrypted USB drive.
@@ -100,6 +110,9 @@ translit-dedup review runs\2026-12-21          # opens the review screen in the 
 translit-dedup review-stats runs\2026-12-21    # decisions and time per decision
 translit-dedup verify-log runs\2026-12-21\audit_log.jsonl
 ```
+
+The interactive API description at `http://127.0.0.1:8765/docs` loads its scripts from the
+internet, so it stays blank on an offline laptop; the review screen itself needs no internet.
 
 Outputs in the run folder: `quarantine.csv`, `matches.csv`, `review_queue.csv` (holds names:
 stays on the laptop), `review.db`, `final_matches.csv`, `audit_log.jsonl`, and, when a key is

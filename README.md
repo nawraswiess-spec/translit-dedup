@@ -14,6 +14,7 @@ The system links two partner NGO registries (CSV) on a local field laptop withou
 | `tests/` | `pytest` unit and end-to-end tests |
 | `docs/` | Requirements (`SRS.md`), ethics specifications, deployment and configuration guide (`DEPLOYMENT.md`) |
 | `design/` | Architecture diagram (SVG and PNG) |
+| `constraints.txt` | Exact package versions the tests passed with, used to build the offline bundle |
 
 ## Quick Start
 

@@ -66,3 +66,13 @@ def test_cli_writes_pseudonymized_matches_when_a_key_is_set(tmp_path, monkeypatc
     assert "auto-match >= 0.9," in out and "keyed pseudonyms" in out
     shared = (tmp_path / "normalized" / "matches_pseudonymized.csv").read_text()
     assert "A-0" not in shared and "P-" in shared
+
+
+def test_help_lists_only_public_commands(capsys):
+    import pytest
+
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    out = capsys.readouterr().out
+    assert "review-stats" in out and "calibrate" in out
+    assert "bench-one" not in out and "SUPPRESS" not in out

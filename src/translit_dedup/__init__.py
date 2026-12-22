@@ -4,4 +4,4 @@ An offline pipeline that links two partner NGO registries (CSV files) whose
 Arabic names were written in Latin script in different ways.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

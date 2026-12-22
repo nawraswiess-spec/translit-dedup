@@ -12,8 +12,9 @@ The system links two partner NGO registries (CSV) on a local field laptop withou
 |---|---|
 | `src/translit_dedup/` | Pipeline and evaluation modules (Python package) |
 | `tests/` | `pytest` unit and end-to-end tests |
-| `docs/` | Requirements (`SRS.md`) and ethics specifications |
+| `docs/` | Requirements (`SRS.md`), ethics specifications, deployment and configuration guide (`DEPLOYMENT.md`) |
 | `design/` | Architecture diagram (SVG and PNG) |
+| `constraints.txt` | Exact package versions the tests passed with, used to build the offline bundle |
 
 ## Quick Start
 
@@ -31,19 +32,35 @@ On Linux or macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
 
 `demo` generates two synthetic partner registries (`out/data/`), links them, and prints the evaluation; `--compare` also runs a baseline without the transliteration rules. To link your own files: `python -m translit_dedup run registry_a.csv registry_b.csv --out out`.
 
-Outputs: `quarantine.csv` (rows rejected at the gate, with reasons), `matches.csv` (record IDs and scores only), `review_queue.csv` (gray-zone pairs for a caseworker), and `audit_log.jsonl` (append-only decision log).
+Outputs: `quarantine.csv` (rows rejected at the gate, with reasons), `matches.csv` (record IDs and scores only), `review_queue.csv` (gray-zone pairs for a caseworker), and `audit_log.jsonl` (hash-chained, append-only decision log). With `TRANSLIT_DEDUP_PSEUDONYM_KEY` set, `matches_pseudonymized.csv` is written as well.
+
+Review the gray-zone pairs and evaluate the system (Unit 6):
+
+```
+.venv\Scripts\python -m translit_dedup review out\normalized          # local review screen (FR-06)
+.venv\Scripts\python -m translit_dedup review-stats out\normalized --truth out\data\truth.csv
+.venv\Scripts\python -m translit_dedup verify-log out\normalized\audit_log.jsonl
+.venv\Scripts\python -m translit_dedup bench                           # 5,000 to 50,000 records
+.venv\Scripts\python -m translit_dedup calibrate                       # threshold grid, seed 7
+```
+
+The review screen runs on `127.0.0.1` only and needs the session token printed when it starts. Settings (thresholds, port) come from `translit-dedup.toml`, `TRANSLIT_DEDUP_*` environment variables or flags; see `docs/DEPLOYMENT.md` for the full list and the offline installation steps.
 
 ## Modules
 
-| Module | Requirement | Status (Unit 5) |
+| Module | Requirement | Status (Unit 6) |
 |---|---|---|
 | `ingestion.py` | FR-01 | Schema checks, consent gate, quarantine, formula-injection sanitizing |
 | `normalizer.py` | FR-02 | Arabic-to-Latin spelling rules, date parsing |
 | `blocker.py` | FR-03 | Three-pass blocking with a birth-year window |
-| `matcher.py` | FR-04 | Jaro-Winkler per name field; full name scored with Levenshtein raised by SoftTFIDF; date/sex/locality agreement; bound-based pruning |
+| `matcher.py` | FR-04 | Jaro-Winkler per name field; full name scored with Levenshtein raised by SoftTFIDF; date/sex/locality agreement; bound-based pruning; pairs below the review threshold are not kept in memory (Unit 6) |
 | `softtfidf.py` | FR-04 | SoftTFIDF token similarity with IDF weights learned from both registries (Unit 5) |
-| `adjudicator.py` | FR-05 | Three-zone routing, one-to-one matching, audit log; hash chaining in Unit 6 |
-| `api.py` | FR-06 | Local FastAPI review interface: moved to Unit 6, together with its security controls |
+| `adjudicator.py` | FR-05 | Three-zone routing, one-to-one matching, audit entries |
+| `audit.py` | FR-05, NFR-05 | SHA-256 hash-chained audit log and its verification (Unit 6) |
+| `api.py` | FR-06, NFR-02, NFR-05 | Local FastAPI review service and page: session token, loopback only, timing per decision (Unit 6) |
+| `store.py` | FR-06, NFR-02 | SQLite review queue with decisions and time per decision (Unit 6) |
+| `config.py` | NFR-05 | Settings file, environment variables and flags, validated at start-up (Unit 6) |
+| `bench.py` | FR-08, NFR-01, NFR-04 | Benchmark (accuracy, runtime, throughput, peak memory) and threshold calibration (Unit 6) |
 | `generator.py` | FR-07 | Synthetic registries with spelling variants, typos, and invalid rows |
 | `evaluator.py` | FR-08 | Precision, recall, F1, blocking recall, recall by variant type |
 
@@ -60,6 +77,7 @@ Outputs: `quarantine.csv` (rows rejected at the gate, with reasons), `matches.cs
 | `v0.0.1` | Unit 3: requirements and design baseline (SRS, architecture) |
 | `v0.1.0` | Unit 4: initial working prototype with CI |
 | `v0.2.0` | Unit 5: SoftTFIDF core algorithm and expanded unit tests |
+| `v0.3.0` | Unit 6: integrated review service, evaluation harness and deployment guide |
 
 Commits use conventional prefixes (`chore:`, `docs:`, `design:`, `feat:`, `test:`). Requirement IDs from `docs/SRS.md` (FR-01 to FR-08, NFR-01 to NFR-05) appear in commit messages and pull request titles for traceability.
 
@@ -73,7 +91,7 @@ The suite mixes white-box unit tests (internal steps such as tokenizing, IDF wei
 
 ## Status
 
-Unit 5 (v0.2.0): SoftTFIDF full-name scoring, bound-based pruning, and an expanded unit test suite. Unit 6 adds the local review interface (`api.py`) with its security controls (session tokens, Fernet encryption at rest, hash-chained audit log) and threshold calibration.
+Unit 6 (v0.3.0): the modules are integrated into one system. The pipeline hands its gray-zone pairs to a local review service (FastAPI, SQLite) that records each caseworker decision and its timing, writes it to a SHA-256 hash-chained audit log, and produces `final_matches.csv`. Settings are managed through a validated settings file and environment variables, outputs can be pseudonymized with a keyed hash, and `bench` and `calibrate` measure accuracy, runtime, throughput and memory. The first benchmark showed peak memory growing with the number of candidate pairs, so the matcher now keeps only pairs that can still reach the review band; the matches and the review queue are unchanged (regression test in `test_matcher.py`). Encryption at rest uses full-disk encryption (BitLocker) because the target laptop's application control policy blocks the `cryptography` library (see the SRS change log).
 
 ## Data
 

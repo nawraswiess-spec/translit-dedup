@@ -6,20 +6,22 @@ Scored pairs are routed into three zones:
   * LOWER <= score < UPPER    -> human review (sent to the caseworker queue)
   * score < LOWER             -> non-match (both records are kept as separate people)
 
-Thresholds are preliminary and will be calibrated on synthetic data in Unit 6.
+The thresholds were checked in Unit 6 with `translit-dedup calibrate` on a separate
+synthetic dataset (seed 7), so they are not tuned on the evaluation data (seed 42).
+They can be changed in translit-dedup.toml or with --upper/--lower (see config.py).
 Each person can be matched at most once (one-to-one), taking the highest scores first.
 
-Every decision is appended to an audit log that holds record IDs and scores
-only, never names. Hash chaining of the log is planned for Unit 6.
+Every decision is appended to the hash-chained audit log (audit.py), which holds
+record IDs and scores only, never names.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import audit
 from .matcher import ScoredPair
 
 UPPER = 0.92
@@ -59,15 +61,11 @@ def route(scored: list[ScoredPair], upper: float = UPPER, lower: float = LOWER) 
 
 
 def write_audit_log(routing: Routing, path: str | Path, run_id: str) -> int:
-    """Append one JSON line per decision (append-only). Returns the number of lines."""
+    """Append one chained entry per auto-match and review pair. Returns the number written."""
     timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    lines = 0
-    with Path(path).open("a", encoding="utf-8") as log:
-        for decision, pairs in (("auto_match", routing.matches),
-                                ("review", routing.review)):
-            for p in pairs:
-                entry = {"run": run_id, "time": timestamp, "decision": decision,
-                         "id_a": p.id_a, "id_b": p.id_b, "score": p.score}
-                log.write(json.dumps(entry) + "\n")
-                lines += 1
-    return lines
+    entries = ({"run": run_id, "time": timestamp, "decision": decision,
+                "id_a": p.id_a, "id_b": p.id_b, "score": p.score}
+               for decision, pairs in (("auto_match", routing.matches),
+                                       ("review", routing.review))
+               for p in pairs)
+    return audit.append(Path(path), entries)

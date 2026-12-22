@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from translit_dedup import audit
 from translit_dedup.adjudicator import route, write_audit_log
 from translit_dedup.matcher import ScoredPair
 
@@ -35,7 +36,10 @@ def test_audit_log_is_append_only_and_has_no_names(tmp_path):
     write_audit_log(routing, log, "run2")
     entries = [json.loads(line) for line in log.read_text().splitlines()]
     assert len(entries) == 4
-    assert set(entries[0]) == {"run", "time", "decision", "id_a", "id_b", "score"}
+    assert set(entries[0]) == {"run", "time", "decision", "id_a", "id_b", "score",
+                               "prev", "hash"}                  # IDs and scores, no names
+    assert entries[2]["prev"] == entries[1]["hash"]             # run2 continues the chain
+    assert audit.verify(log).ok
 
 
 @pytest.mark.parametrize("score, zone", [

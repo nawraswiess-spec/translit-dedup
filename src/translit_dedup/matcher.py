@@ -115,6 +115,15 @@ def compare(a: dict, b: dict, soft: SoftTfIdf | None = None,
 def score_pairs(pairs: set[tuple[str, str]], by_id_a: dict[str, dict],
                 by_id_b: dict[str, dict], soft: SoftTfIdf | None = None,
                 prune_below: float | None = None) -> list[ScoredPair]:
-    """Score every candidate pair; highest scores first."""
-    scored = [compare(by_id_a[ia], by_id_b[ib], soft, prune_below) for ia, ib in pairs]
+    """Score every candidate pair; highest scores first.
+
+    With prune_below, pairs that end below it are dropped instead of returned. The
+    adjudicator would route them to non-match anyway, so the matches and the review
+    queue do not change. Keeping them made peak memory grow with the number of
+    candidate pairs: about 4.3 million scored pairs at 25,000 records per registry
+    (Unit 6 benchmark).
+    """
+    scored = (compare(by_id_a[ia], by_id_b[ib], soft, prune_below) for ia, ib in pairs)
+    if prune_below is not None:
+        scored = (p for p in scored if p.score >= prune_below)
     return sorted(scored, key=lambda p: (-p.score, p.id_a, p.id_b))

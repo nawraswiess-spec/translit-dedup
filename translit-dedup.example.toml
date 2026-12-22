@@ -1,0 +1,8 @@
+# Example settings for translit-dedup. Copy to translit-dedup.toml and edit.
+# Order of precedence: this file < TRANSLIT_DEDUP_* environment variables < command-line flags.
+# Do not put the pseudonym key here: it is read only from TRANSLIT_DEDUP_PSEUDONYM_KEY.
+
+upper = 0.92        # auto-match threshold (inclusive)
+lower = 0.75        # human-review threshold (inclusive)
+host = "127.0.0.1"  # review service: loopback only (NFR-05)
+port = 8765         # review service port

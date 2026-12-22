@@ -71,3 +71,29 @@ def test_pruning_skips_only_pairs_that_cannot_reach_review(make_record):
     pruned = compare(*far, soft, prune_below=0.75)
     assert pruned.score < 0.75
     assert pruned.score <= compare(*far, soft).score
+
+
+def test_dropping_low_pairs_changes_no_decision(tmp_path):
+    """Unit 6 memory fix: pairs below the review threshold are not kept, yet the
+    auto-matches and the review queue stay exactly the same."""
+    from translit_dedup import generator
+    from translit_dedup.adjudicator import route
+    from translit_dedup.blocker import block
+    from translit_dedup.normalizer import normalize_record
+    from translit_dedup.softtfidf import SoftTfIdf
+
+    registry_a, registry_b, _ = generator.generate(n=400, seed=9)
+    keep = [r for r in registry_a + registry_b if r["family_name"]]
+    a = [normalize_record(r) for r in keep if r["record_id"].startswith("A")]
+    b = [normalize_record(r) for r in keep if r["record_id"].startswith("B")]
+    by_a = {r["record_id"]: r for r in a}
+    by_b = {r["record_id"]: r for r in b}
+    candidates = block(a, b).pairs
+    soft = SoftTfIdf(r["n_full_name"] for r in a + b)
+    everything = score_pairs(candidates, by_a, by_b, soft)
+    kept = score_pairs(candidates, by_a, by_b, soft, prune_below=0.75)
+    assert len(kept) < len(everything) / 5
+    assert all(p.score >= 0.75 for p in kept)
+    full, lean = route(everything), route(kept)
+    assert [(p.id_a, p.id_b) for p in lean.matches] == [(p.id_a, p.id_b) for p in full.matches]
+    assert [(p.id_a, p.id_b) for p in lean.review] == [(p.id_a, p.id_b) for p in full.review]

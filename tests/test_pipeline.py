@@ -4,7 +4,9 @@ import pytest
 
 from translit_dedup import generator, pipeline
 from translit_dedup.cli import main
-from translit_dedup.evaluator import evaluate, read_truth
+from translit_dedup.evaluator import evaluate_run, read_truth
+
+pytestmark = pytest.mark.integration
 
 
 def test_generator_is_reproducible():
@@ -17,10 +19,7 @@ def test_generator_is_reproducible():
 def test_pipeline_meets_targets_on_synthetic_data(tmp_path):
     path_a, path_b, path_truth = generator.write_dataset(tmp_path / "data", n=600, seed=3)
     result = pipeline.run(path_a, path_b, tmp_path / "out")
-    accepted_a = {r["record_id"] for r in result.ingest_a.accepted}
-    accepted_b = {r["record_id"] for r in result.ingest_b.accepted}
-    m = evaluate(read_truth(path_truth), result.blocking.pairs, result.routing,
-                 accepted_a, accepted_b)
+    m = evaluate_run(result, read_truth(path_truth))
     assert result.ingest_a.quarantined and result.ingest_b.quarantined
     assert result.blocking.reduction_ratio >= 0.90      # Unit 2 goal: avoid >= 90% of pairs
     assert m.blocking_recall >= 0.98                    # NFR-04
@@ -36,10 +35,7 @@ def test_normalizer_beats_baseline(tmp_path):
     scores = {}
     for apply_rules in (False, True):
         r = pipeline.run(path_a, path_b, tmp_path / str(apply_rules), apply_rules=apply_rules)
-        m = evaluate(truth, r.blocking.pairs, r.routing,
-                     {x["record_id"] for x in r.ingest_a.accepted},
-                     {x["record_id"] for x in r.ingest_b.accepted})
-        scores[apply_rules] = m.recall
+        scores[apply_rules] = evaluate_run(r, truth).recall
     assert scores[True] > scores[False]
 
 
@@ -62,9 +58,7 @@ def test_softtfidf_does_not_lower_f1(tmp_path):
     f1 = {}
     for use_soft in (False, True):
         r = pipeline.run(path_a, path_b, tmp_path / str(use_soft), use_softtfidf=use_soft)
-        f1[use_soft] = evaluate(truth, r.blocking.pairs, r.routing,
-                                {x["record_id"] for x in r.ingest_a.accepted},
-                                {x["record_id"] for x in r.ingest_b.accepted}).f1
+        f1[use_soft] = evaluate_run(r, truth).f1
     assert f1[True] >= f1[False]
 
 

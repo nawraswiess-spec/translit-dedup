@@ -56,11 +56,11 @@ def run(path_a: str | Path, path_b: str | Path, out_dir: str | Path,
     """
     started = time.perf_counter()
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
     run_id = uuid.uuid4().hex[:8]
 
     ingest_a = ingestion.read_registry(path_a)
     ingest_b = ingestion.read_registry(path_b)
+    out.mkdir(parents=True, exist_ok=True)   # only after both inputs were read (Unit 7)
     ingestion.write_quarantine(ingest_a.quarantined + ingest_b.quarantined,
                                out / "quarantine.csv")
 

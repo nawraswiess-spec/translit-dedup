@@ -64,6 +64,18 @@ def _show(value: object) -> str:
     return str(value)
 
 
+# Unit 7 (perfective maintenance): in the Unit 6 review session, five of the six wrong
+# "same person" decisions were on pairs whose fathers' names differed. Below this
+# Jaro-Winkler similarity of the canonical fathers' names the page shows a warning.
+# 0.85 flags over 99% of pairs of different names from the generator's name lists,
+# and about 2% of single-letter typos (a false alarm only asks for a second look).
+FATHER_WARNING_BELOW = 0.85
+FATHER_WARNING = ("The fathers' names are different. In Arabic naming, a different "
+                  "father's name usually means a different person, such as a cousin or "
+                  "a namesake. Choose \"Same person\" only if the difference is a spelling "
+                  "variant or a typing error.")
+
+
 def explain(pair: dict) -> dict:
     """Turn a stored pair into the side-by-side view the page shows."""
     a = normalize_record({"record_id": pair["id_a"], **pair["record_a"]})
@@ -73,8 +85,12 @@ def explain(pair: dict) -> dict:
              "a": pair["record_a"][f], "b": pair["record_b"][f],
              "canonical_a": _show(a[CANONICAL[f]]), "canonical_b": _show(b[CANONICAL[f]]),
              "similarity": round(components[f], 2)} for f in FIELDS]
+    warnings = []
+    if (a["n_father_name"] and b["n_father_name"]
+            and components["father_name"] < FATHER_WARNING_BELOW):
+        warnings.append({"field": "father_name", "text": FATHER_WARNING})
     return {"pair_id": pair["pair_id"], "id_a": pair["id_a"], "id_b": pair["id_b"],
-            "score": pair["score"], "fields": rows}
+            "score": pair["score"], "fields": rows, "warnings": warnings}
 
 
 def create_app(run_dir: str | Path, token: str, truth_path: str | Path | None = None,

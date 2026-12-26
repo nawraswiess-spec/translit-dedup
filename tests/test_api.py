@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 from translit_dedup import audit, generator, pipeline
 from translit_dedup.api import create_app
 
+pytestmark = pytest.mark.integration
+
 TOKEN = "test-session-token-0123456789"
 AUTH = {"X-Session-Token": TOKEN}
 

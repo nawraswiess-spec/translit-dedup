@@ -36,7 +36,13 @@ translit_dedup = ["static/*.html"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q -m 'not slow'"
-markers = ["slow: long-running performance tests; run them with: pytest -m slow"]
+markers = [
+    "unit: tests of one module in isolation",
+    "integration: tests of several modules working together in one process",
+    "system: the command-line tool and review service run as separate processes",
+    "acceptance: one test per SRS requirement and Unit 3 objective",
+    "slow: long-running performance tests; run them with: pytest -m slow",
+]
 
 [tool.ruff]
 line-length = 100

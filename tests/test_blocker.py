@@ -1,4 +1,8 @@
+import pytest
+
 from translit_dedup.blocker import BlockingResult, block
+
+pytestmark = pytest.mark.unit
 
 
 def test_transliteration_variants_share_a_block(make_record):

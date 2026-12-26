@@ -1,6 +1,10 @@
+import pytest
+
 from translit_dedup.adjudicator import Routing
 from translit_dedup.evaluator import evaluate
 from translit_dedup.matcher import ScoredPair
+
+pytestmark = pytest.mark.unit
 
 
 def sp(a, b, s=0.9):

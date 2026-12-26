@@ -2,6 +2,8 @@ import pytest
 
 from translit_dedup.ingestion import ingest_rows, read_registry, sanitize_cell, write_quarantine
 
+pytestmark = pytest.mark.unit
+
 
 def row(**overrides):
     base = {"record_id": "A-1", "given_name": "Omar", "father_name": "Ali",

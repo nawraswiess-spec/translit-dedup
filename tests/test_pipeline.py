@@ -6,6 +6,8 @@ from translit_dedup import generator, pipeline
 from translit_dedup.cli import main
 from translit_dedup.evaluator import evaluate, read_truth
 
+pytestmark = pytest.mark.integration
+
 
 def test_generator_is_reproducible():
     a1, b1, t1 = generator.generate(n=200, seed=7)

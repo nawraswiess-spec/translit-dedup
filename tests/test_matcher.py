@@ -1,5 +1,9 @@
+import pytest
+
 from translit_dedup.matcher import WEIGHTS, compare, dob_similarity, score_pairs
 from translit_dedup.normalizer import BirthDate
+
+pytestmark = pytest.mark.unit
 
 
 def test_weights_sum_to_one():

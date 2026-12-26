@@ -2,8 +2,12 @@
 
 import csv
 
+import pytest
+
 from translit_dedup import bench
 from translit_dedup.cli import main
+
+pytestmark = pytest.mark.integration
 
 
 def test_peak_memory_is_reported():

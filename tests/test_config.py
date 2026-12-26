@@ -4,6 +4,8 @@ import pytest
 
 from translit_dedup import config
 
+pytestmark = pytest.mark.unit
+
 
 def test_defaults_without_file_or_environment(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)

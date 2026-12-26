@@ -23,7 +23,7 @@ server or a cloud service, and the review screen is reachable only from the same
 | Disk | Full-disk encryption switched on (BitLocker on Windows); about 200 MB for Python and the packages |
 | Browser | Any current browser (Edge, Chrome, Firefox) for the review screen |
 | Runtime packages | `rapidfuzz`, `fastapi`, `uvicorn` and their dependencies (installed from the wheelhouse) |
-| Development only | `pytest`, `pytest-cov`, `ruff`, `httpx` (`pip install -e ".[dev]"`) |
+| Development only | `pytest`, `pytest-cov`, `ruff`, `httpx2` (`pip install -e ".[dev]"`) |
 
 **Power saving.** Windows slows down background processes to save power. On the test laptop
 (Intel Core i7-1165G7) the same 20,000-record run took 28.6 s as a background process and

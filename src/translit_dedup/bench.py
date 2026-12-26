@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 from . import adjudicator, generator, pipeline
-from .evaluator import evaluate, read_truth
+from .evaluator import evaluate_run, read_truth
 
 DEFAULT_SIZES = (2500, 5000, 10000, 25000)
 UPPER_GRID = (0.86, 0.88, 0.90, 0.92, 0.94, 0.96)
@@ -82,10 +82,7 @@ def measure(n: int, seed: int, out_dir: str | Path) -> dict:
     out = Path(out_dir)
     path_a, path_b, path_truth = generator.write_dataset(out / "data", n=n, seed=seed)
     result = pipeline.run(path_a, path_b, out / "run")
-    accepted_a = {r["record_id"] for r in result.ingest_a.accepted}
-    accepted_b = {r["record_id"] for r in result.ingest_b.accepted}
-    m = evaluate(read_truth(path_truth), result.blocking.pairs, result.routing,
-                 accepted_a, accepted_b)
+    m = evaluate_run(result, read_truth(path_truth))
     records = sum(len(x.accepted) + len(x.quarantined)
                   for x in (result.ingest_a, result.ingest_b))
     return {
@@ -101,6 +98,11 @@ def measure(n: int, seed: int, out_dir: str | Path) -> dict:
         "recall": m.recall,
         "f1": m.f1,
         "review_pairs": m.review_pairs,
+        "false_positives": m.false_positives,
+        "fpr_all": m.fpr_all,
+        "fpr_candidates": m.fpr_candidates,
+        "recall_gap": m.recall_gap,
+        "fpr_gap": m.fpr_gap,
     }
 
 
@@ -136,15 +138,13 @@ def calibrate(n: int = 2000, seed: int = 7, out_dir: str | Path = "out/calibrate
     # Score once with the lowest review threshold, so no grid point loses pairs to pruning.
     result = pipeline.run(path_a, path_b, out / "run", lower=min(lowers))
     truth = read_truth(path_truth)
-    accepted_a = {r["record_id"] for r in result.ingest_a.accepted}
-    accepted_b = {r["record_id"] for r in result.ingest_b.accepted}
     rows = []
     for upper in uppers:
         for lower in lowers:
             if lower > upper:
                 continue
             routing = adjudicator.route(result.scored, upper, lower)
-            m = evaluate(truth, result.blocking.pairs, routing, accepted_a, accepted_b)
+            m = evaluate_run(result, truth, routing)
             rows.append({"upper": upper, "lower": lower, "precision": m.precision,
                          "recall": m.recall, "f1": m.f1, "review_pairs": m.review_pairs,
                          "true_pairs_in_review": m.true_pairs_in_review,

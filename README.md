@@ -11,7 +11,7 @@ The system links two partner NGO registries (CSV) on a local field laptop withou
 | Folder | Contents |
 |---|---|
 | `src/translit_dedup/` | Pipeline and evaluation modules (Python package) |
-| `tests/` | `pytest` unit and end-to-end tests |
+| `tests/` | `pytest` tests at four levels: unit, integration, system and acceptance |
 | `docs/` | Requirements (`SRS.md`), ethics specifications, deployment and configuration guide (`DEPLOYMENT.md`) |
 | `design/` | Architecture diagram (SVG and PNG) |
 | `constraints.txt` | Exact package versions the tests passed with, used to build the offline bundle |
@@ -26,6 +26,7 @@ python -m venv .venv
 .venv\Scripts\python -m translit_dedup demo --compare
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m pytest -m slow      # NFR-01 performance test (10,000 records)
+.venv\Scripts\python -m pytest -m acceptance -v   # one test per SRS requirement
 ```
 
 On Linux or macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
@@ -78,18 +79,30 @@ The review screen runs on `127.0.0.1` only and needs the session token printed w
 | `v0.1.0` | Unit 4: initial working prototype with CI |
 | `v0.2.0` | Unit 5: SoftTFIDF core algorithm and expanded unit tests |
 | `v0.3.0` | Unit 6: integrated review service, evaluation harness and deployment guide |
+| `v0.4.0` | Unit 7: system and acceptance testing, false-positive rate and parity, maintenance plan |
 
 Commits use conventional prefixes (`chore:`, `docs:`, `design:`, `feat:`, `test:`). Requirement IDs from `docs/SRS.md` (FR-01 to FR-08, NFR-01 to NFR-05) appear in commit messages and pull request titles for traceability.
 
 ## Continuous Integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `development` or `main` and on every push to them. It can also be started by hand from the Actions tab (`workflow_dispatch`). It installs the package on Python 3.12 and 3.14, checks code style with `ruff`, and runs the `pytest` suite with a coverage gate of 85%. A pull request is merged only when these checks pass. Dependabot (`.github/dependabot.yml`) checks dependencies weekly and opens its pull requests against `development`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `development` or `main` and on every push to them. It can also be started by hand from the Actions tab (`workflow_dispatch`). It installs the package on Python 3.12 and 3.14 on Linux with the newest dependency versions, checks code style with `ruff`, and runs the `pytest` suite with a coverage gate of 85%. A second job runs every test level on Windows with the exact versions in `constraints.txt`, the configuration shipped to field laptops. A pull request is merged into `main` only when the required checks pass. Dependabot (`.github/dependabot.yml`) checks dependencies weekly and opens its pull requests against `development`.
 
 ## Testing
 
-The suite mixes white-box unit tests (internal steps such as tokenizing, IDF weights, threshold boundaries and blocking keys) with black-box tests (scores and outputs for given inputs, and end-to-end runs on synthetic data that check the SRS targets). The 10,000-record NFR-01 performance test is marked `slow` and skipped by default so CI stays fast; run it with `pytest -m slow`.
+Tests are grouped into four levels with pytest markers:
+
+| Level | Command | What it covers |
+|---|---|---|
+| Unit | `pytest -m unit` | One module at a time: white-box steps (tokenizing, IDF weights, blocking keys, threshold boundaries) and black-box scores |
+| Integration | `pytest -m integration` | Modules working together in one process: pipeline runs on synthetic data, the review API with its SQLite store and audit log, the benchmark |
+| System | `pytest -m system` | The command-line tool and the review service started as separate processes and checked from outside: exit codes, messages, files and HTTP responses |
+| Acceptance | `pytest -m acceptance -v` | One test per requirement in `docs/SRS.md` (FR-01 to FR-08, NFR-01 to NFR-05) and one for Unit 3 Objective 2 |
+
+`pytest` alone runs every level except the slow 10,000-record NFR-01 test, which `pytest -m slow` and `pytest -m acceptance` include. The test summary for each release, with known limitations, is kept in the release notes; maintenance procedures are in `MAINTENANCE.md` and the release history in `CHANGELOG.md`.
 
 ## Status
+
+Unit 7 (v0.4.0): the system is tested at four levels, with one acceptance test per requirement. The evaluator now reports the false-positive rate (over all non-matching pairs and after blocking) and two parity checks: recall across variant types and false-positive rate across family names with and without the Arabic article (FR-08, Unit 3 Objective 2). A Windows CI job tests the pinned versions shipped to field laptops, and `MAINTENANCE.md` describes how fixes, updates and enhancement requests are handled.
 
 Unit 6 (v0.3.0): the modules are integrated into one system. The pipeline hands its gray-zone pairs to a local review service (FastAPI, SQLite) that records each caseworker decision and its timing, writes it to a SHA-256 hash-chained audit log, and produces `final_matches.csv`. Settings are managed through a validated settings file and environment variables, outputs can be pseudonymized with a keyed hash, and `bench` and `calibrate` measure accuracy, runtime, throughput and memory. The first benchmark showed peak memory growing with the number of candidate pairs, so the matcher now keeps only pairs that can still reach the review band; the matches and the review queue are unchanged (regression test in `test_matcher.py`). Encryption at rest uses full-disk encryption (BitLocker) because the target laptop's application control policy blocks the `cryptography` library (see the SRS change log).
 

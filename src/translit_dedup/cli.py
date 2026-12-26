@@ -37,12 +37,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, audit, bench, config, generator, pipeline
-from .evaluator import Metrics, evaluate, read_truth
-
-
-def _accepted_ids(result: pipeline.PipelineResult) -> tuple[set[str], set[str]]:
-    return ({r["record_id"] for r in result.ingest_a.accepted},
-            {r["record_id"] for r in result.ingest_b.accepted})
+from .evaluator import FPR_GAP_LIMIT, RECALL_GAP_LIMIT, Metrics, evaluate_run, read_truth
 
 
 def _print_run(result: pipeline.PipelineResult, title: str) -> None:
@@ -72,6 +67,19 @@ def _print_metrics(m: Metrics) -> None:
     print(f"  recall if review is correct {m.recall_if_review_correct:.2%}")
     for variant, value in m.recall_by_variant.items():
         print(f"  auto-match recall [{variant}] {value:.2%}")
+    print(f"  false positives          {m.false_positives} auto-matches that are not true pairs")
+    print(f"  false-positive rate      {m.fpr_all:.6%} of all non-matching pairs, "
+          f"{m.fpr_candidates:.4%} after blocking (Objective 2 limit 1.0%)")
+    if m.recall_gap is not None:
+        print(f"  recall parity            gap {m.recall_gap:.2%} between variant types "
+              f"(limit {RECALL_GAP_LIMIT:.0%})")
+    if m.fpr_gap is not None:
+        groups = ", ".join(f"{g} {v:.4%}" for g, v in m.fpr_by_group.items())
+        print(f"  FPR parity               {groups}; gap {m.fpr_gap:.4%} "
+              f"(limit {FPR_GAP_LIMIT:.0%})")
+    checks = m.objective2()
+    print("  Objective 2              " + ", ".join(
+        f"{name} {'met' if ok else 'NOT met'}" for name, ok in checks.items()))
 
 
 def _thresholds(args: argparse.Namespace) -> config.Settings:
@@ -94,8 +102,7 @@ def _demo(args: argparse.Namespace) -> int:
                               use_softtfidf=not args.no_softtfidf,
                               pseudonym_key=settings.pseudonym_key)
         _print_run(result, title)
-        _print_metrics(evaluate(truth, result.blocking.pairs, result.routing,
-                                *_accepted_ids(result)))
+        _print_metrics(evaluate_run(result, truth))
     return 0
 
 
@@ -106,8 +113,7 @@ def _run(args: argparse.Namespace) -> int:
                           pseudonym_key=settings.pseudonym_key)
     _print_run(result, "Linkage run")
     if args.truth:
-        _print_metrics(evaluate(read_truth(args.truth), result.blocking.pairs, result.routing,
-                                *_accepted_ids(result)))
+        _print_metrics(evaluate_run(result, read_truth(args.truth)))
     return 0
 
 
@@ -156,6 +162,13 @@ def _bench(args: argparse.Namespace) -> int:
               f"{r['comparisons_avoided']:>8.2%} {r['seconds']:>7.2f}s "
               f"{r['records_per_second']:>7,} {peak:>8} {r['blocking_recall']:>8.2%} "
               f"{r['precision']:>7.2%} {r['recall']:>7.2%} {r['f1']:>6.3f} {r['review_pairs']:>7,}")
+    print("\nObjective 2: false positives, false-positive rate (FPR) and parity gaps")
+    print(f"{'A+B records':>11} {'false pos':>9} {'FPR all pairs':>14} {'FPR blocked':>12} "
+          f"{'recall gap':>11} {'FPR gap':>9}")
+    for r in rows:
+        print(f"{r['combined_records']:>11,} {r['false_positives']:>9} {r['fpr_all']:>14.6%} "
+              f"{r['fpr_candidates']:>12.4%} {r['recall_gap']:>11.2%} {r['fpr_gap']:>9.4%}")
+    print(f"Limits: FPR 1.0%, recall gap {RECALL_GAP_LIMIT:.0%}, FPR gap {FPR_GAP_LIMIT:.0%}")
     print(f"\nSaved to {Path(args.out) / 'bench.csv'}")
     return 0
 
@@ -266,6 +279,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args.settings = config.load(args.config)
         return args.func(args)
+    except FileNotFoundError as exc:
+        # Unit 7 system testing: "[Errno 2] No such file or directory" is Python's wording,
+        # not the user's, so missing files get a plain message with the folder searched.
+        print(f"Error: file or folder not found: {exc.filename}. Check the name and path; "
+              f"relative paths start from {Path.cwd()}", file=sys.stderr)
+        return 1
+    except PermissionError as exc:
+        print(f"Error: cannot open {exc.filename}. If it is open in another program such as "
+              f"Excel, close it and try again.", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

@@ -8,7 +8,7 @@ How translit-dedup is kept correct, secure and useful after deployment on offlin
 |---|---|---|
 | Corrective | Fix a defect found in use or in testing | `--help` showed `==SUPPRESS==` and peak memory reached 2.9 GB at 50,000 records (both fixed in v0.3.0); error messages showed Python's `[Errno 2]` text (found by the system tests, fixed in v0.4.0) |
 | Adaptive | Keep working when the environment changes | Starlette deprecated `httpx` for its test client (moved to `httpx2` in v0.4.0); Windows Smart App Control blocked `cryptography` (encryption moved to BitLocker); new Python versions; a partner sending a new CSV layout |
-| Perfective | Improve features or usability from feedback | False-positive rate and parity reporting (v0.4.0); repeated evaluation code merged into one function (v0.4.0); a warning when fathers' names differ (planned, from the Unit 6 review session) |
+| Perfective | Improve features or usability from feedback | False-positive rate and parity reporting (v0.4.0); repeated evaluation code merged into one function (v0.4.0); a warning when fathers' names differ, from the Unit 6 review session (v0.4.0) |
 | Preventive | Lower the chance of future failures | Pinned versions in `constraints.txt`; Dependabot; the 85% coverage gate; acceptance tests per requirement; Windows CI job; regular audit-log checks |
 
 ## 2. Schedule
@@ -50,6 +50,6 @@ How translit-dedup is kept correct, secure and useful after deployment on offlin
 | Laptop lost or stolen | Medium | High | Full-disk encryption required (`docs/DEPLOYMENT.md`); pseudonym key only in the environment | Report as a data breach under the partner agreement; rotate the pseudonym key |
 | Partner CSV layout or encoding changes | High | Medium | Schema check rejects the file with a clear message; quarantine with reasons | Map the new layout in a `data-format` issue; patch release |
 | Thresholds drift on real names | Medium | High | Quarterly calibration on a labelled pilot sample; review band catches uncertain pairs | Lower the auto-match share by raising `upper` in the settings file until recalibrated |
-| Caseworker merges relatives (different fathers' names) | Medium | High | Training; spot checks with `review-stats`; a warning on the review screen (planned) | Correct `final_matches.csv` by hand and record the correction; the audit log keeps the original decision |
+| Caseworker merges relatives (different fathers' names) | Medium | High | Warning on the review screen when fathers' names differ; training; spot checks with `review-stats` | Correct `final_matches.csv` by hand and record the correction; the audit log keeps the original decision |
 | Audit log altered or damaged | Low | High | Hash chain; `verify-log` after each session; backups | Restore the last verified copy; rerun the affected session |
 | Only one maintainer | High | Medium | Documentation (README, SRS, DEPLOYMENT, this plan), tests per requirement | Hand-over through the repository; a second maintainer reviews pull requests |

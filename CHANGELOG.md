@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - False-positive rate over all non-matching pairs and after blocking, recall parity across variant types, and FPR parity across family-name groups (FR-08, Objective 2). `demo`, `run --truth` and `bench` print them with a pass/fail line for Objective 2.
 - A Windows CI job that installs the exact versions in `constraints.txt` on Python 3.14, the shipped configuration of the field laptops.
 - `CHANGELOG.md`, `MAINTENANCE.md`, issue templates for bug reports and enhancement requests, and a pull request checklist.
+- A warning on the review screen when the two fathers' names differ (Jaro-Winkler below 0.85). In the Unit 6 session, five of the six wrong "same person" decisions were on such pairs; on that session's 89-pair queue the warning appears on 44 pairs, 43 of which are different people.
 
 ### Changed
 - Clearer error messages: a missing file or folder is named together with the folder that was searched, and a file locked by another program (for example a CSV open in Excel) gets advice instead of Python's `[Errno ...]` text, and a failed run no longer leaves an empty output folder. Found by the new system tests, following the Unit 5 feedback on friendly messages.

@@ -6,6 +6,8 @@ from translit_dedup import audit
 from translit_dedup.adjudicator import route, write_audit_log
 from translit_dedup.matcher import ScoredPair
 
+pytestmark = pytest.mark.unit
+
 
 def pair(a, b, score):
     return ScoredPair(a, b, score, {})

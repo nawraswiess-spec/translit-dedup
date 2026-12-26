@@ -2,6 +2,10 @@
 # Runs on every pull request into development or main, on every push to them, and on
 # request from the Actions tab (workflow_dispatch):
 # installs the package, checks code style with ruff, and runs the pytest suite with coverage.
+# Two environments (Unit 7):
+#   * Linux, Python 3.12 and 3.14, newest dependency versions: early warning of upstream changes.
+#   * Windows, Python 3.14, the exact versions in constraints.txt: the configuration that is
+#     shipped to the field laptops in the offline wheelhouse.
 name: CI
 
 on:
@@ -42,3 +46,24 @@ jobs:
 
       - name: Run tests with coverage
         run: pytest --cov=translit_dedup --cov-report=term-missing --cov-fail-under=85
+
+  windows:
+    name: Windows test (Python 3.14, pinned versions)
+    runs-on: windows-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install the package with the pinned versions
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" -c constraints.txt
+
+      - name: Run all test levels
+        run: python -m pytest -v

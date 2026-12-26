@@ -6,6 +6,8 @@ import pytest
 
 from translit_dedup import audit
 
+pytestmark = pytest.mark.unit
+
 
 def entries(n, start=0):
     return [{"run": "r1", "decision": "review", "id_a": f"A-{i}", "id_b": f"B-{i}",

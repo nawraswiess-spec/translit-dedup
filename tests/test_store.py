@@ -6,6 +6,8 @@ import pytest
 
 from translit_dedup.store import FIELDS, AlreadyDecided, ReviewStore
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.fixture
 def queue_csv(tmp_path):

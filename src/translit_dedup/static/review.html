@@ -51,6 +51,10 @@
   kbd { font: 12px Consolas, monospace; border: 1px solid currentColor; border-radius: 4px;
         padding: 1px 5px; margin-left: 6px; opacity: .8; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .warning { border: 2px solid var(--danger); background: #fdecec; color: var(--danger);
+             border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; font-weight: 600; }
+  tr.warn { background: #fdecec; }
+  tr.warn td.flag { color: var(--danger); }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
            gap: 12px; margin-top: 18px; }
   .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
@@ -84,6 +88,7 @@
       <h2>Are these two records the same person?</h2>
       <div class="score">Match score <b id="score"></b> · <span id="ids"></span></div>
     </div>
+    <div class="warning" id="warning" role="alert" hidden></div>
     <table>
       <thead>
         <tr><th>Field</th><th>Registry A</th><th>Registry B</th>
@@ -193,9 +198,14 @@ function showPair(p) {
     sim.innerHTML = '<div class="sim"><div class="bar"><span></span></div><span></span></div>';
     sim.querySelector(".bar span").style.width = Math.round(100 * f.similarity) + "%";
     sim.querySelector(".sim > span").textContent = Math.round(100 * f.similarity) + "%";
-    cell(row, same ? "✓ same" : "≠ differs", "flag");
+    const warned = (p.warnings || []).some(w => w.field === f.field);
+    if (warned) row.className = "warn";
+    cell(row, same ? "✓ same" : warned ? "⚠ check" : "≠ differs", "flag");
     body.appendChild(row);
   }
+  const warning = $("warning");
+  warning.textContent = (p.warnings || []).map(w => w.text).join(" ");
+  warning.hidden = !(p.warnings || []).length;
   $("pair-card").hidden = false;
   $("btn-match").focus();
   shownAt = performance.now();

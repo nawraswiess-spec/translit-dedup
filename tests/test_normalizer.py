@@ -8,6 +8,8 @@ from translit_dedup.normalizer import (
     skeleton,
 )
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.mark.parametrize("variants", [
     ["Mohammed", "Muhammad", "Mohamed", "Mohammad"],

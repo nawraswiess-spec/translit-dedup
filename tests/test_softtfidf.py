@@ -12,6 +12,8 @@ import pytest
 from translit_dedup.matcher import levenshtein_similarity
 from translit_dedup.softtfidf import THETA, SoftTfIdf, tokens
 
+pytestmark = pytest.mark.unit
+
 # A small corpus in which "muhamad" is very common and family names are rare.
 CORPUS = [
     "muhamad ahmad hadad",

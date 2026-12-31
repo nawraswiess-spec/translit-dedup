@@ -16,7 +16,7 @@ How translit-dedup is kept correct, secure and useful after deployment on offlin
 | When | Check | Tool | Who |
 |---|---|---|---|
 | After every review session | Audit log intact; decisions and time per decision | `verify-log`, `review-stats` | Data officer |
-| Every pull request | Lint, all tests, coverage at least 85%, on Linux and Windows | GitHub Actions | Maintainer |
+| Every pull request | Linux: lint, all tests, coverage at least 85%. Windows: all tests with the pinned versions | GitHub Actions | Maintainer |
 | Weekly | Dependency update pull requests | Dependabot | Maintainer |
 | Monthly | Known vulnerabilities in the pinned versions | `pip-audit -r constraints.txt` (on a connected machine) | Maintainer |
 | Quarterly, or when a new partner joins | Thresholds against a labelled pilot sample; accuracy and speed | `calibrate`, `bench`, `run --truth` | Maintainer and data officer |

@@ -3,6 +3,20 @@
 All notable changes to translit-dedup are listed here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/): a patch release (0.4.x) fixes bugs, a minor release (0.x.0) adds features without breaking existing input or output files, and a major release would change the CSV formats or outputs. Requirement IDs refer to `docs/SRS.md`.
 
+## [0.5.0] - 2027-01-01 (Unit 8: final release, maintenance and portfolio)
+
+### Added
+- Project portfolio page (`docs/index.html`), published with GitHub Pages at https://nawraswiess-spec.github.io/translit-dedup/.
+- Regression test `test_recall_by_variant_agrees_with_the_recall_gap` (FR-08).
+
+### Changed
+- Dependabot updates, each merged after CI passed on Linux and Windows: rapidfuzz 3.14.7 to 4.0.1, fastapi 0.168.3 to 0.168.5, Pygments 2.21.0 to 2.21.1 and ruff 0.17.6 to 0.17.8 in `constraints.txt`; actions/checkout v5 to v7 and actions/setup-python v6 to v7 in the CI workflow.
+- rapidfuzz 4.0.1 is a major version, so `bench` (seed 42, 5,000 to 50,000 records) was run with both versions: `matches.csv` and `review_queue.csv` were byte-identical at every size, so the results published for v0.4.0 still hold. `MAINTENANCE.md` now requires this check for major versions of rapidfuzz.
+- SRS v0.4 and the Unit 3 ethics baseline no longer describe built controls as planned. The architecture diagram shows the security controls as built (BitLocker, session token, hash chain and `verify-log`) instead of the planned Fernet encryption. `MAINTENANCE.md` and the README describe how pull requests reach `main` with one maintainer.
+
+### Fixed
+- Recall by variant type was rounded to 0.1 point before printing, so `demo --n 2000 --seed 43` showed typo recall 94.70% next to a recall gap of 5.26 points (true recall 94.74%). It is now rounded to 0.01 point like the other rates (FR-08).
+
 ## [0.4.0] - 2026-12-26 (Unit 7: system testing and maintenance)
 
 ### Added

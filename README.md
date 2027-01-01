@@ -4,6 +4,8 @@
 
 MSIT 5910 Capstone Project (University of the People, AY2027-T2): offline probabilistic record linkage for Arabic-to-Latin humanitarian beneficiary registries.
 
+**Project portfolio:** https://nawraswiess-spec.github.io/translit-dedup/
+
 The system links two partner NGO registries (CSV) on a local field laptop without cloud services. It checks schema and consent at ingestion, normalizes Arabic-to-Latin name variants, reduces comparisons with blocking, scores candidate pairs with Jaro-Winkler, Levenshtein, and SoftTFIDF, and routes uncertain pairs to a caseworker for review.
 
 ## Repository Structure
@@ -12,7 +14,7 @@ The system links two partner NGO registries (CSV) on a local field laptop withou
 |---|---|
 | `src/translit_dedup/` | Pipeline and evaluation modules (Python package) |
 | `tests/` | `pytest` tests at four levels: unit, integration, system and acceptance |
-| `docs/` | Requirements (`SRS.md`), ethics specifications, deployment and configuration guide (`DEPLOYMENT.md`) |
+| `docs/` | Requirements (`SRS.md`), ethics specifications, deployment and configuration guide (`DEPLOYMENT.md`), and the portfolio page (`index.html`, published with GitHub Pages) |
 | `design/` | Architecture diagram (SVG and PNG) |
 | `constraints.txt` | Exact package versions the tests passed with, used to build the offline bundle |
 
@@ -67,7 +69,7 @@ The review screen runs on `127.0.0.1` only and needs the session token printed w
 
 ## Branching Model
 
-- `main`: reviewed milestone releases only
+- `main`: tested milestone releases only
 - `development`: integration branch
 - `feature/*`: one change per branch, merged into `development` through a pull request
 
@@ -80,6 +82,7 @@ The review screen runs on `127.0.0.1` only and needs the session token printed w
 | `v0.2.0` | Unit 5: SoftTFIDF core algorithm and expanded unit tests |
 | `v0.3.0` | Unit 6: integrated review service, evaluation harness and deployment guide |
 | `v0.4.0` | Unit 7: system and acceptance testing, false-positive rate and parity, maintenance plan |
+| `v0.5.0` | Unit 8: final release with dependency updates, documentation fixes and the portfolio page |
 
 Commits use conventional prefixes (`chore:`, `docs:`, `design:`, `feat:`, `test:`). Requirement IDs from `docs/SRS.md` (FR-01 to FR-08, NFR-01 to NFR-05) appear in commit messages and pull request titles for traceability.
 
@@ -101,6 +104,8 @@ Tests are grouped into four levels with pytest markers:
 `pytest` alone runs every level except the slow 10,000-record NFR-01 test, which `pytest -m slow` and `pytest -m acceptance` include. The test summary for each release, with known limitations, is kept in the release notes; maintenance procedures are in `MAINTENANCE.md` and the release history in `CHANGELOG.md`.
 
 ## Status
+
+Unit 8 (v0.5.0): final capstone release. Six Dependabot updates were merged after CI passed on Linux and Windows. rapidfuzz 4.0.1 is a major version, so `bench` was run before and after the update: the matches and the review queue were byte-identical at every size, so the published results still hold. The SRS, the Unit 3 ethics baseline and the architecture diagram now describe the security controls as built, recall by variant type is printed with the same precision as the recall gap, and the project portfolio is published from `docs/`.
 
 Unit 7 (v0.4.0): the system is tested at four levels, with one acceptance test per requirement. The evaluator now reports the false-positive rate (over all non-matching pairs and after blocking) and two parity checks: recall across variant types and false-positive rate across family names with and without the Arabic article (FR-08, Unit 3 Objective 2). A Windows CI job tests the pinned versions shipped to field laptops, and `MAINTENANCE.md` describes how fixes, updates and enhancement requests are handled. The review screen now warns when the two fathers' names differ, the cause of most wrong "same person" decisions in the Unit 6 review session.
 

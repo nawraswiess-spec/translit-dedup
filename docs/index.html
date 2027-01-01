@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>translit-dedup · Nawras Wiess · MSIT Capstone Portfolio</title>
+<meta name="description" content="Offline, privacy-preserving deduplication of humanitarian beneficiary registries with Arabic-to-Latin name variants. MSIT capstone project by Nawras Wiess.">
+<meta name="author" content="Nawras Wiess">
+<meta property="og:type" content="website">
+<meta property="og:title" content="translit-dedup: finding duplicate aid records across Arabic name spellings">
+<meta property="og:description" content="Offline record linkage for humanitarian registration: Python, FastAPI, SQLite, four test levels, CI on Linux and Windows. MSIT capstone by Nawras Wiess.">
+<meta property="og:url" content="https://nawraswiess-spec.github.io/translit-dedup/">
+<meta property="og:image" content="https://nawraswiess-spec.github.io/translit-dedup/assets/review-screen.png">
+<style>
+  :root {
+    --ink: #1c2430;
+    --muted: #4a5566;
+    --line: #d8dee8;
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --accent: #1d4f91;
+    --accent-soft: #e6eef9;
+    --good: #1f6b3a;
+    --warn: #8a4b00;
+    --warn-soft: #fff4e5;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--accent); }
+  a:focus-visible, .button:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+  .skip { position: absolute; left: -999px; top: 0; background: var(--ink); color: #fff; padding: 8px 14px; z-index: 10; }
+  .skip:focus { left: 8px; top: 8px; }
+  header.hero { background: var(--ink); color: #fff; padding: 56px 20px 44px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  header.hero .wrap { padding: 0; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; color: #b9c6da; margin: 0 0 10px; }
+  h1 { font-size: clamp(28px, 4.2vw, 42px); line-height: 1.2; margin: 0 0 14px; }
+  .lead { font-size: 19px; color: #dfe6f1; max-width: 760px; margin: 0 0 24px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .button { display: inline-block; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; }
+  .button.primary { background: #fff; color: var(--ink); }
+  .button.ghost { border: 1px solid #8fa3c0; color: #fff; }
+  nav.toc { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  nav.toc ul { list-style: none; margin: 0 auto; padding: 0 20px; max-width: 1040px; display: flex; gap: 20px; overflow-x: auto; }
+  nav.toc a { display: block; padding: 12px 0; text-decoration: none; color: var(--muted); font-size: 15px; white-space: nowrap; }
+  nav.toc a:hover { color: var(--accent); }
+  main section { padding: 44px 0 8px; }
+  h2 { font-size: 26px; margin: 0 0 14px; }
+  h3 { font-size: 19px; margin: 0 0 8px; }
+  p { margin: 0 0 14px; }
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .grid.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .card ul { margin: 0; padding-left: 20px; }
+  .stat { font-size: 30px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat-label { color: var(--muted); font-size: 15px; margin-top: 6px; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; }
+  .steps li { counter-increment: step; position: relative; padding: 0 0 12px 44px; }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; text-align: center; line-height: 30px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 15px; }
+  caption { text-align: left; font-weight: 600; padding: 0 0 8px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #eef2f7; font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap { overflow-x: auto; }
+  .note { background: var(--warn-soft); border: 1px solid #f1d3a8; border-radius: var(--radius); padding: 14px 18px; }
+  .note strong { color: var(--warn); }
+  pre { background: #111827; color: #e5e7eb; padding: 16px 18px; border-radius: var(--radius); overflow-x: auto; font-size: 14px; line-height: 1.5; margin: 0; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, "Liberation Mono", monospace; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .tags li { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600; }
+  .status { font-weight: 600; white-space: nowrap; }
+  .status.ok { color: var(--good); }
+  .status.later { color: var(--muted); }
+  footer { margin-top: 48px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">MSIT Capstone Project · University of the People · 2026–2027</p>
+    <h1>translit-dedup: finding duplicate aid records across Arabic name spellings</h1>
+    <p class="lead">An offline tool that links two humanitarian beneficiary registries on a field laptop, matches names written in different Latin spellings of Arabic, and sends uncertain pairs to a caseworker, without sending personal data to any cloud service.</p>
+    <div class="buttons">
+      <a class="button primary" href="https://github.com/nawraswiess-spec/translit-dedup">Source code on GitHub</a>
+      <a class="button ghost" href="https://github.com/nawraswiess-spec/translit-dedup/releases/tag/v0.5.0">Release v0.5.0</a>
+      <a class="button ghost" href="#deliverables">Project documents</a>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Page sections">
+  <ul>
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#solution">How it works</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#review">Human review</a></li>
+    <li><a href="#engineering">Engineering</a></li>
+    <li><a href="#privacy">Privacy</a></li>
+    <li><a href="#deliverables">Deliverables</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+</nav>
+
+<main id="main" class="wrap">
+
+  <section id="problem" aria-labelledby="problem-h">
+    <h2 id="problem-h">The problem</h2>
+    <div class="grid two">
+      <div class="card">
+        <p>When two aid organizations register the same families, each clerk writes Arabic names in Latin letters in their own way: <em>Mohammed</em> or <em>Muhammad</em>, <em>Al-Hassan</em> or <em>El Hassan</em>. Exact matching misses these duplicates, so one family can be counted twice while another waits for help.</p>
+        <p>Field teams often work with weak or no internet, and the records describe vulnerable people, so the matching has to run offline and keep the data protected.</p>
+      </div>
+      <div class="card">
+        <h3>Objectives</h3>
+        <ul>
+          <li>Link two partner registries in under 60 seconds for 2 × 10,000 records on an ordinary laptop.</li>
+          <li>Reach an F1 score of at least 0.90 with a false-positive rate of at most 1%, and check that accuracy is even across name groups.</li>
+          <li>Let a person decide every uncertain pair, quickly and with a record of each decision.</li>
+          <li>Build in consent checks, local-only access and a tamper-evident log.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="solution" aria-labelledby="solution-h">
+    <h2 id="solution-h">How it works</h2>
+    <div class="grid two">
+      <div>
+        <ol class="steps">
+          <li><strong>Ingestion and consent gate.</strong> Checks the CSV columns, strips characters that would start a spreadsheet formula, and puts rows without verified consent aside in a quarantine file.</li>
+          <li><strong>Transliteration normalizer.</strong> Rewrites common spelling variants (articles such as Al- and El-, vowels, doubled letters) into one canonical form.</li>
+          <li><strong>Blocking.</strong> Three passes over keys such as name codes and birth year, so only plausible pairs are compared instead of every possible pair.</li>
+          <li><strong>Scoring.</strong> Jaro-Winkler for each name field, Levenshtein combined with SoftTFIDF for the full name, and agreement on date of birth, sex and locality, weighted into one score.</li>
+          <li><strong>Routing.</strong> High scores are matched, low scores are rejected, and the gray zone (0.75 to 0.92) goes to a caseworker.</li>
+          <li><strong>Local review.</strong> A FastAPI page on 127.0.0.1 shows both records side by side; each decision and its time are stored in SQLite and written to a hash-chained audit log.</li>
+        </ol>
+        <ul class="tags" aria-label="Technologies">
+          <li>Python 3.11+</li><li>FastAPI</li><li>SQLite</li><li>rapidfuzz</li><li>pytest</li><li>GitHub Actions</li><li>Dependabot</li>
+        </ul>
+      </div>
+      <figure>
+        <a href="assets/architecture.png" aria-label="Open the full-size image"><img src="assets/architecture.png" alt="Architecture diagram. Two registries flow through six numbered pipeline modules: ingestion and consent gate, transliteration normalizer, blocker, similarity scorer, threshold router and local review interface, with a quarantine store, an append-only audit log and a caseworker. A separate evaluation harness with a data generator, ground truth and evaluator checks the results. Security controls: BitLocker full-disk encryption, session token on every API call, hash chain with verify-log." width="1230" height="1443" loading="lazy"></a>
+        <figcaption>System architecture: eight modules, all running locally on one laptop.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="results" aria-labelledby="results-h">
+    <h2 id="results-h">Results on synthetic test data</h2>
+    <p>All evaluation uses generated registries with known true pairs (seed 42), so no real beneficiary data was needed. Measured on a Windows 11 laptop with an Intel Core i7-1165G7.</p>
+    <div class="grid three">
+      <div class="card"><div class="stat">0.992–0.995</div><div class="stat-label">F1 score from 5,000 to 50,000 records (target at least 0.90)</div></div>
+      <div class="card"><div class="stat">5.76 s</div><div class="stat-label">to link 2 × 10,000 records (target under 60 s)</div></div>
+      <div class="card"><div class="stat">99.26–99.29%</div><div class="stat-label">of comparisons avoided by blocking, while keeping every true pair</div></div>
+      <div class="card"><div class="stat">0–1</div><div class="stat-label">false positive per benchmark run (false-positive rate far below 1%)</div></div>
+      <div class="card"><div class="stat">650 MB</div><div class="stat-label">peak memory at 50,000 records, down from 2,856 MB after an optimization</div></div>
+      <div class="card"><div class="stat">0.942 → 0.990</div><div class="stat-label">F1 without and with the transliteration rules (1,000-record demo)</div></div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:20px">
+      <table>
+        <caption>Benchmark across registry sizes (timed with v0.4.0; the matches were re-checked and are identical in v0.5.0)</caption>
+        <thead>
+          <tr><th scope="col">Records (A + B)</th><th scope="col" class="num">Pairs compared</th><th scope="col" class="num">Blocking recall</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">F1</th><th scope="col" class="num">Time</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>5,000</td><td class="num">44,239</td><td class="num">100%</td><td class="num">100.00%</td><td class="num">98.49%</td><td class="num">0.992</td><td class="num">0.61 s</td></tr>
+          <tr><td>10,000</td><td class="num">178,685</td><td class="num">100%</td><td class="num">99.93%</td><td class="num">98.69%</td><td class="num">0.993</td><td class="num">1.66 s</td></tr>
+          <tr><td>20,000</td><td class="num">699,051</td><td class="num">100%</td><td class="num">100.00%</td><td class="num">98.60%</td><td class="num">0.993</td><td class="num">5.76 s</td></tr>
+          <tr><td>50,000</td><td class="num">4,334,204</td><td class="num">100%</td><td class="num">100.00%</td><td class="num">98.94%</td><td class="num">0.995</td><td class="num">32.31 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid two" style="margin-top:20px">
+      <figure>
+        <img src="assets/memory-runtime.png" alt="Two line charts. Peak memory at 50,000 records fell from 2,856 MB to 650 MB and runtime from 83.8 s to 50.7 s after pairs below the review threshold were discarded early." width="1584" height="726" loading="lazy">
+        <figcaption>Peak memory and runtime before and after discarding pairs that cannot reach the review band. The matches stayed identical.</figcaption>
+      </figure>
+      <div class="note">
+        <p><strong>Known limitation.</strong> Typo variants are matched less often than names spelled the same way. At the benchmark sizes the recall gap between variant types was 2.91 to 4.69 points, close to the 5-point limit, and on smaller demo runs it went over it (5.26 points at 2,000 records, 6.82 at 1,000). Missed pairs go to the review queue rather than being lost, but this is the first area to improve.</p>
+        <p style="margin:0">Because the data is synthetic, the results show that the method works, not how it will perform on a real registry. A pilot on labelled real data is the next step.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="review" aria-labelledby="review-h">
+    <h2 id="review-h">Human review</h2>
+    <div class="grid two">
+      <figure>
+        <a href="assets/review-screen.png" aria-label="Open the full-size image"><img src="assets/review-screen.png" alt="Review screen asking whether two records are the same person. A red banner warns that the fathers' names differ (Salih and Fadi). A table compares given name, father's name, family name, sex, date of birth and locality, with raw values, canonical values and similarity bars. Buttons: Same person (M) and Different people (N). Session totals: 31 decided, median time 3.99 s." width="1600" height="940" loading="lazy"></a>
+        <figcaption>The review screen with the father's-name warning added in v0.4.0. All names are synthetic.</figcaption>
+      </figure>
+      <div class="card">
+        <p>Matching decisions about aid should not be fully automatic, so every gray-zone pair is decided by a caseworker with two keys (M and N).</p>
+        <p>In the first timed session, five of the six wrong "same person" decisions were pairs whose fathers' names differed. In Arabic naming that usually means cousins or namesakes, so the screen now shows a warning for those pairs.</p>
+        <p>In the second session the median decision took 3.99 seconds (mean 14.06 s, target under 15 s). Agreement with the true answers was 80.65%, which shows that the warning alone is not enough and stronger checks are planned.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="engineering" aria-labelledby="engineering-h">
+    <h2 id="engineering-h">Engineering practice</h2>
+    <div class="grid three">
+      <div class="card"><h3>Testing</h3><p>159 automated tests at four levels: unit, integration, system (the CLI and server run as separate processes) and acceptance (one test per requirement). 98% line coverage, with an 85% gate in CI.</p></div>
+      <div class="card"><h3>CI and releases</h3><p>GitHub Actions runs lint and tests on Linux with the newest packages and on Windows with the exact pinned versions used on field laptops. <code>main</code> is protected, and each milestone is a tagged release with a changelog.</p></div>
+      <div class="card"><h3>Maintenance</h3><p>Dependabot proposes updates every week. Before accepting rapidfuzz 4.0.1, a major version, the benchmark outputs were compared and found byte-for-byte identical, so the reported results still hold.</p></div>
+      <div class="card"><h3>Traceability</h3><p>Every requirement (FR-01 to FR-08, NFR-01 to NFR-05) is named in commits, pull requests and its own acceptance test, so <code>pytest -m acceptance -v</code> prints a checklist of the requirements.</p></div>
+      <div class="card"><h3>Offline deployment</h3><p>A pinned wheelhouse installs the tool on a laptop with no internet. Settings come from a validated file or environment variables, and the server refuses to start on anything other than the loopback address.</p></div>
+      <div class="card"><h3>Usability</h3><p>Error messages name the missing file and the folder searched, and explain a file locked by Excel instead of showing Python error codes.</p></div>
+    </div>
+    <h3 style="margin-top:24px">Try it</h3>
+    <pre><code>python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m translit_dedup demo --compare     # synthetic data, with and without the rules
+.venv\Scripts\python -m pytest -m acceptance -v           # one test per requirement</code></pre>
+  </section>
+
+  <section id="privacy" aria-labelledby="privacy-h">
+    <h2 id="privacy-h">Privacy and ethics by design</h2>
+    <div class="grid two">
+      <div class="card">
+        <ul>
+          <li>Runs fully offline; no cloud service ever receives a record.</li>
+          <li>Rows without verified consent are set aside before any matching.</li>
+          <li>The review service listens on 127.0.0.1 only and needs a new session token each time it starts.</li>
+          <li>Output files contain record IDs and scores, not names; IDs can be pseudonymized with a keyed HMAC-SHA256 hash.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <ul>
+          <li>Each decision is chained to the previous one with SHA-256, and <code>verify-log</code> detects any change to the log.</li>
+          <li>Data at rest is protected by full-disk encryption (BitLocker).</li>
+          <li>People, not the algorithm, decide uncertain cases.</li>
+          <li>The repository holds no real beneficiary data: all examples are generated.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="deliverables" aria-labelledby="deliverables-h">
+    <h2 id="deliverables-h">Deliverables</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Deliverable</th><th scope="col">What it contains</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://github.com/nawraswiess-spec/translit-dedup">Source code and README</a></td><td>Python package, tests, CI workflow, issue and pull request templates</td><td class="status ok">Published</td></tr>
+          <tr><td><a href="https://github.com/nawraswiess-spec/translit-dedup/blob/main/docs/SRS.md">Requirements (SRS)</a></td><td>Functional and non-functional requirements, traceability, change log</td><td class="status ok">Published</td></tr>
+          <tr><td><a href="https://github.com/nawraswiess-spec/translit-dedup/blob/main/design/system_architecture.svg">Architecture diagram</a></td><td>Eight-module design with security controls</td><td class="status ok">Published</td></tr>
+          <tr><td><a href="https://github.com/nawraswiess-spec/translit-dedup/blob/main/docs/DEPLOYMENT.md">Deployment guide</a></td><td>Offline installation, settings, review workflow</td><td class="status ok">Published</td></tr>
+          <tr><td><a href="https://github.com/nawraswiess-spec/translit-dedup/blob/main/MAINTENANCE.md">Maintenance plan</a></td><td>Schedule, bug and enhancement process, risks after deployment</td><td class="status ok">Published</td></tr>
+          <tr><td><a href="https://github.com/nawraswiess-spec/translit-dedup/blob/main/CHANGELOG.md">Changelog</a> and <a href="https://github.com/nawraswiess-spec/translit-dedup/releases">releases</a></td><td>Six releases from the Unit 3 design baseline to v0.5.0, with test summaries</td><td class="status ok">Published</td></tr>
+          <tr><td>Final report and demo video</td><td>Capstone report and a recorded presentation with a live demo</td><td class="status later">Added after the course ends (January 2027)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="about" aria-labelledby="about-h">
+    <h2 id="about-h">About</h2>
+    <div class="card">
+      <p><strong>Nawras Wiess</strong> is an IT professional completing a Master of Science in Information Technology at the University of the People. This capstone brings together record linkage, secure software design and automated testing to solve a practical problem in humanitarian registration.</p>
+      <p>GitHub: <a href="https://github.com/nawraswiess-spec">github.com/nawraswiess-spec</a> · LinkedIn: <a href="https://www.linkedin.com/in/nawras-wiess">linkedin.com/in/nawras-wiess</a></p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MSIT 5910 Capstone Project, University of the People. Code under the MIT License. All data shown is synthetic.</p>
+    <p>Parts of the code were first drafted with an AI coding assistant and then reviewed, run and tested by the author.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -21,7 +21,7 @@ pydantic_core==2.50.5
 Pygments==2.21.1
 pytest==9.2.0
 pytest-cov==7.1.0
-RapidFuzz==3.14.7
+RapidFuzz==4.0.1
 ruff==0.17.6
 starlette==1.11.2
 truststore==0.10.5

@@ -65,3 +65,15 @@ def test_parity_is_not_measured_without_registry_records():
 ])
 def test_article_group(family, expected):
     assert has_article(family) is expected
+
+
+def test_recall_by_variant_agrees_with_the_recall_gap():
+    """v0.5.0 fix: recall per variant type was rounded to 0.1 point, so the console
+    showed typo recall 94.70% next to a 5.26-point gap (true recall 94.74%)."""
+    truth = {("A1", "B1"): "typo", ("A2", "B2"): "typo", ("A3", "B3"): "typo",
+             ("A4", "B4"): "same_spelling"}
+    routing = Routing(matches=[sp("A1", "B1"), sp("A2", "B2"), sp("A4", "B4")])
+    m = evaluate(truth, set(truth), routing, {"A1", "A2", "A3", "A4"}, {"B1", "B2", "B3", "B4"})
+    assert m.recall_by_variant == {"same_spelling": 1.0, "typo": 0.6667}
+    gap = m.recall_by_variant["same_spelling"] - m.recall_by_variant["typo"]
+    assert round(gap, 4) == m.recall_gap

@@ -37,9 +37,9 @@ How translit-dedup is kept correct, secure and useful after deployment on offlin
 
 ## 4. Version control and configuration management
 
-- **Under version control:** code, tests, the SRS, deployment guide, this plan, `constraints.txt`, the CI workflow and `translit-dedup.example.toml`. Every change reaches `main` through a reviewed pull request, so each release can be rebuilt exactly from its tag.
+- **Under version control:** code, tests, the SRS, deployment guide, this plan, `constraints.txt`, the CI workflow and `translit-dedup.example.toml`. Every change reaches `main` through a pull request whose required CI checks have passed, so each release can be rebuilt exactly from its tag. With one maintainer, the maintainer checks each pull request against the checklist in `.github/pull_request_template.md`.
 - **Never in the repository:** beneficiary data, run outputs, `review.db`, the real `translit-dedup.toml`, the pseudonym key and session tokens (`.gitignore` excludes them).
-- **Pinned dependencies:** the wheelhouse is built only from the versions in `constraints.txt`. Dependabot proposes updates; an update is accepted only when CI passes on both Linux (latest versions) and Windows (pinned versions).
+- **Pinned dependencies:** the wheelhouse is built only from the versions in `constraints.txt`. Dependabot proposes updates; an update is accepted only when CI passes on both Linux (latest versions) and Windows (pinned versions). A new major version of `rapidfuzz`, which computes the similarity scores, must also give byte-identical `matches.csv` and `review_queue.csv` files in `bench` before and after the update; otherwise the change in results is recorded in `CHANGELOG.md` before release.
 - **Rollback:** keep the previous release's wheelhouse. To go back, reinstall it: `pip install --no-index --find-links wheelhouse-0.3.0 translit-dedup==0.3.0`. v0.4.0 did not change the CSV or audit-log formats, so run folders stay readable after a rollback to v0.3.0; a release that changes them must say so in the changelog.
 
 ## 5. Risks after deployment

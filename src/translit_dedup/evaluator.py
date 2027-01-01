@@ -121,7 +121,7 @@ def evaluate(truth: dict[Pair, str], candidates: set[Pair], routing: Routing,
     totals = Counter(truth.values())
     found = Counter(v for p, v in truth.items() if p in predicted)
     exact = {v: _safe_div(found[v], totals[v]) for v in sorted(totals)}
-    by_variant = {v: round(r, 3) for v, r in exact.items()}
+    by_variant = {v: round(r, 4) for v, r in exact.items()}
 
     false_pos = predicted - truth.keys()
     negatives_all = len(accepted_a) * len(accepted_b) - len(truth)

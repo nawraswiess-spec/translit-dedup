@@ -22,7 +22,7 @@ Pygments==2.21.1
 pytest==9.2.0
 pytest-cov==7.1.0
 RapidFuzz==4.0.1
-ruff==0.17.6
+ruff==0.17.8
 starlette==1.11.2
 truststore==0.10.5
 typing-inspection==0.4.5
